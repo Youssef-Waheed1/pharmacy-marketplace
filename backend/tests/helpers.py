@@ -86,6 +86,63 @@ def upload_verification(
     )
 
 
+def register_verified(
+    client: TestClient,
+    admin_token: str,
+    kind: str = "seller",
+    **register_kwargs,
+) -> tuple[dict, str]:
+    user, token = register_and_login(client, **register_kwargs)
+    response = upload_verification(client, token, kind=kind)
+    assert response.status_code == 201, response.text
+    verify_user(client, admin_token, user["id"], kind)
+    return user, token
+
+
+def listing_payload(**overrides) -> dict:
+    payload = {
+        "listing_type": "sale",
+        "area": "Nasr City, Cairo",
+        "price": 2500000,
+        "size_sqm": 120,
+        "summary": "Community pharmacy in a busy street with steady sales and a long lease.",
+        "private": {
+            "pharmacy_name": "Alpha Pharmacy",
+            "exact_address": "12 Secret Street, Nasr City",
+            "phone": "01001234567",
+            "whatsapp": "01009876543",
+        },
+    }
+    payload.update(overrides)
+    return payload
+
+
+def create_listing(client: TestClient, token: str, **overrides) -> dict:
+    response = client.post(
+        "/listings", headers=auth(token), json=listing_payload(**overrides)
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def submit_listing(client: TestClient, token: str, listing_id: int) -> dict:
+    response = client.post(f"/listings/{listing_id}/submit", headers=auth(token))
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def create_verified_listing(
+    client: TestClient, seller_token: str, admin_token: str, **overrides
+) -> dict:
+    listing = create_listing(client, seller_token, **overrides)
+    submit_listing(client, seller_token, listing["id"])
+    response = client.post(
+        f"/admin/listings/{listing['id']}/verify", headers=auth(admin_token)
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
 def verify_user(
     client: TestClient,
     admin_token: str,

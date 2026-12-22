@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, File, Query, UploadFile
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -8,14 +8,11 @@ from app.core.errors import AppError
 from app.db.session import get_db
 from app.models.user import User
 from app.models.verification import Verification
-from app.schemas.verification import (
-    VerificationAdminPublic,
-    VerificationReviewRequest,
-)
+from app.schemas.listing import ListingManage, ListingRejectRequest
+from app.schemas.verification import VerificationAdminPublic, VerificationReviewRequest
+from app.services import listing as listing_service
 from app.services.audit import log_event
-from app.services.files import MAX_FILE_BYTES
 from app.services.verification import (
-    list_verifications,
     restore_verification,
     review_verification,
     revoke_verification,
@@ -25,18 +22,19 @@ from app.storage.private import get_storage
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 
+# ---- Verifications ----
+
+
 @router.get("/verifications", response_model=list[VerificationAdminPublic])
 def admin_list_verifications(
     status: str | None = Query(default=None),
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> list[VerificationAdminPublic]:
-    rows = db.execute(
-        select(Verification, User)
-        .join(User, Verification.user_id == User.id)
-        .where(Verification.status == status if status else True)
-        .order_by(Verification.created_at, Verification.id)
-    ).all()
+    query = select(Verification, User).join(User, Verification.user_id == User.id)
+    if status:
+        query = query.where(Verification.status == status)
+    rows = db.execute(query.order_by(Verification.created_at, Verification.id)).all()
     return [
         VerificationAdminPublic(
             id=verification.id,
@@ -89,10 +87,8 @@ def admin_review_verification(
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> VerificationAdminPublic:
-    verification = review_verification(
-        db, admin, verification_id, payload.decision, payload.note
-    )
-    return _admin_public(db, verification)
+    verification = review_verification(db, admin, verification_id, payload.decision, payload.note)
+    return _verification_admin_public(db, verification)
 
 
 @router.post("/verifications/{verification_id}/revoke", response_model=VerificationAdminPublic)
@@ -102,7 +98,7 @@ def admin_revoke_verification(
     db: Session = Depends(get_db),
 ) -> VerificationAdminPublic:
     verification = revoke_verification(db, admin, verification_id)
-    return _admin_public(db, verification)
+    return _verification_admin_public(db, verification)
 
 
 @router.post("/verifications/{verification_id}/restore", response_model=VerificationAdminPublic)
@@ -112,10 +108,12 @@ def admin_restore_verification(
     db: Session = Depends(get_db),
 ) -> VerificationAdminPublic:
     verification = restore_verification(db, admin, verification_id)
-    return _admin_public(db, verification)
+    return _verification_admin_public(db, verification)
 
 
-def _admin_public(db: Session, verification: Verification) -> VerificationAdminPublic:
+def _verification_admin_public(
+    db: Session, verification: Verification
+) -> VerificationAdminPublic:
     user = db.get(User, verification.user_id)
     return VerificationAdminPublic(
         id=verification.id,
@@ -131,3 +129,69 @@ def _admin_public(db: Session, verification: Verification) -> VerificationAdminP
         content_type=verification.content_type,
         size_bytes=verification.size_bytes,
     )
+
+
+# ---- Listings ----
+
+
+@router.get("/listings", response_model=list[ListingManage])
+def admin_list_listings(
+    status: str | None = Query(default=None),
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    return [
+        listing_service.serialize_manage(item)
+        for item in listing_service.list_listings_for_admin(db, status)
+    ]
+
+
+@router.post("/listings/{listing_id}/verify", response_model=ListingManage)
+def admin_verify_listing(
+    listing_id: int,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    listing = listing_service.verify_listing(db, admin, listing_id)
+    return listing_service.serialize_manage(listing)
+
+
+@router.post("/listings/{listing_id}/reject", response_model=ListingManage)
+def admin_reject_listing(
+    listing_id: int,
+    payload: ListingRejectRequest,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    listing = listing_service.reject_listing(db, admin, listing_id, payload.note)
+    return listing_service.serialize_manage(listing)
+
+
+@router.post("/listings/{listing_id}/suspend", response_model=ListingManage)
+def admin_suspend_listing(
+    listing_id: int,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    listing = listing_service.suspend_listing(db, admin, listing_id)
+    return listing_service.serialize_manage(listing)
+
+
+@router.post("/listings/{listing_id}/restore", response_model=ListingManage)
+def admin_restore_listing(
+    listing_id: int,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    listing = listing_service.restore_listing(db, admin, listing_id)
+    return listing_service.serialize_manage(listing)
+
+
+@router.post("/listings/{listing_id}/end", response_model=ListingManage)
+def admin_end_suspended_listing(
+    listing_id: int,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    listing = listing_service.end_suspended_listing(db, admin, listing_id)
+    return listing_service.serialize_manage(listing)

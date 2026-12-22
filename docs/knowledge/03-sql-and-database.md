@@ -85,5 +85,24 @@ In our project the most important is One-to-Many.
 - The relationships between tables
 - Why we chose certain column types
 - How migrations work in our setup
+
+---
+
+## 7. From our code: Keeping Private Data in a Separate Table (Phase 1, step 4)
+
+**Files:** `backend/app/models/listing.py`, `backend/app/services/listing.py`, tests in `backend/tests/test_listings.py`
+
+- Public listing fields live in `listings`. The pharmacy name, exact address and contact live in `listing_private`, linked by `listing_id` as primary key and foreign key (one-to-one).
+- Public queries read only `listings`. They cannot leak a private column by mistake.
+- `GET /listings/{id}/private` is the only read path for private data. It allows the owner and Admin. Admin reads are written to `audit_logs`.
+- Admin actions change `status` (draft, pending, verified, rejected, suspended, sold, withdrawn). A verified listing that the seller edits goes back to `pending`.
+
+**Interview questions**
+1. Why put private fields in a separate table instead of a column with a flag?
+   - Answer: a normal query on the main table can never return them. Every read of private data must go through one explicit path.
+2. When a verified listing is edited, why does it return to pending?
+   - Answer: the Admin reviewed the old text and photos. New text has not been reviewed, so it must not stay public.
+3. How does the application stop a verified listing with an open deal from being withdrawn?
+   - Answer: the withdraw service checks for an open deal and returns 409. The rule lives in the service, not in the route or the frontend.
 ```
 

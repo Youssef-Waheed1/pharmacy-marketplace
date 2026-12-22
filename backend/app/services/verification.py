@@ -130,7 +130,7 @@ def revoke_verification(db: Session, admin: User, verification_id: int) -> Verif
         details={"user_id": verification.user_id, "kind": verification.kind},
     )
     db.flush()
-    handle_verification_revoked(db, verification)
+    handle_verification_revoked(db, verification, admin_id=admin.id)
     db.commit()
     db.refresh(verification)
     return verification
@@ -153,17 +153,32 @@ def restore_verification(db: Session, admin: User, verification_id: int) -> Veri
         details={"user_id": verification.user_id, "kind": verification.kind},
     )
     db.flush()
-    handle_verification_restored(db, verification)
+    handle_verification_restored(db, verification, admin_id=admin.id)
     db.commit()
     db.refresh(verification)
     return verification
 
 
-def handle_verification_revoked(db: Session, verification: Verification) -> None:
+def handle_verification_revoked(
+    db: Session, verification: Verification, *, admin_id: int | None
+) -> None:
     """Side effects of a revoked verification. Extended as later models are added."""
-    return None
+    if verification.kind == KIND_SELLER:
+        # Local import avoids a circular import between the two services.
+        from app.services import listing as listing_service
+
+        listing_service.suspend_listings_for_revoked_seller(
+            db, verification.user_id, admin_id=admin_id
+        )
 
 
-def handle_verification_restored(db: Session, verification: Verification) -> None:
+def handle_verification_restored(
+    db: Session, verification: Verification, *, admin_id: int | None
+) -> None:
     """Side effects of a restored verification. Extended as later models are added."""
-    return None
+    if verification.kind == KIND_SELLER:
+        from app.services import listing as listing_service
+
+        listing_service.restore_listings_for_restored_seller(
+            db, verification.user_id, admin_id=admin_id
+        )

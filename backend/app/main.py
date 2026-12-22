@@ -2,7 +2,7 @@ import logging
 
 from fastapi import FastAPI
 
-from app.api.routes import admin, auth, health, verifications
+from app.api.routes import admin, auth, health, listings, verifications
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 
@@ -27,6 +27,7 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(verifications.router)
+    app.include_router(listings.router)
     app.include_router(admin.router)
     return app
 
