@@ -2,26 +2,54 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
+  AlertIcon,
   CheckIcon,
-  HandshakeIcon,
-  LockIcon,
-  LogoMark,
-  SearchIcon,
-  ShieldCheck,
+  ClockIcon,
   FileCheckIcon,
+  LockIcon,
+  ShieldCheck,
 } from "@/components/Icons";
 import ListingCard from "@/components/ListingCard";
-import { EmptyState, SkeletonCards } from "@/components/PageState";
-import Reveal from "@/components/Reveal";
+import { Checklist, type CheckItem } from "@/components/Progress";
+import { EmptyState, ErrorState, SkeletonCards, StatusBadge } from "@/components/PageState";
 import { api, errorMessage } from "@/lib/api";
 import { ar } from "@/lib/strings";
 import type { ListingListResponse } from "@/lib/types";
 
+const STEPS = [
+  { title: ar.how1Title, text: ar.homeHow1 },
+  { title: ar.how2Title, text: ar.homeHow2 },
+  { title: ar.how3Title, text: ar.homeHow3 },
+  { title: ar.how4Title, text: ar.homeHow4 },
+];
+
+const VERIFY_MEANS = [ar.verifyMeans1, ar.verifyMeans2, ar.verifyMeans3, ar.verifyMeans4];
+const VERIFY_NOT = [ar.verifyNot1, ar.verifyNot2, ar.verifyNot3];
+
+const PRIVACY_POINTS = [
+  { title: ar.privacy1Title, text: ar.privacy1Text },
+  { title: ar.privacy2Title, text: ar.privacy2Text },
+  { title: ar.privacy3Title, text: ar.privacy3Text },
+];
+
+const FAQ = [
+  { q: ar.faq1q, a: ar.faq1a },
+  { q: ar.faq2q, a: ar.faq2a },
+  { q: ar.faq3q, a: ar.faq3a },
+  { q: ar.faq4q, a: ar.faq4a },
+  { q: ar.faq5q, a: ar.faq5a },
+  { q: ar.faq6q, a: ar.faq6a },
+];
+
+const CONTACT_CONDITIONS: CheckItem[] = [
+  { label: "المشتري موثق كصيدلي", ok: true },
+  { label: "البائع وافق على طلب الاهتمام", ok: false, current: true },
+  { label: "المشتري قبل اتفاقية العمولة", ok: false },
+  { label: "توجد صفقة نشطة", ok: false },
+];
+
 export default function HomePage() {
-  const router = useRouter();
-  const [query, setQuery] = useState("");
   const [featured, setFeatured] = useState<ListingListResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -43,285 +71,276 @@ export default function HomePage() {
     void load();
   }, [load]);
 
-  function search(event: React.FormEvent) {
-    event.preventDefault();
-    const value = query.trim();
-    router.push(value ? `/listings?area=${encodeURIComponent(value)}` : "/listings");
-  }
-
   return (
     <>
-      {/* ---------- Hero ---------- */}
-      <div className="hero-wrap">
-        <section className="hero">
-          <span className="hero-blob hero-blob-1" aria-hidden="true" />
-          <span className="hero-blob hero-blob-2" aria-hidden="true" />
-          <div className="hero-grid">
-            <div>
-              <span className="hero-pill anim-up">
-                <span className="pulse-dot" aria-hidden="true" />
-                {ar.heroPill}
-              </span>
-              <h1 className="anim-up d1">
-                {ar.heroTitleA} <span className="hl">{ar.heroTitleHl}</span> {ar.heroTitleB}
-              </h1>
-              <p className="hero-sub anim-up d2">{ar.homeSubtitle}</p>
-
-              <form className="hero-search anim-up d3" onSubmit={search} role="search">
-                <label htmlFor="hero-search" className="sr-only" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>
-                  {ar.heroSearchLabel}
-                </label>
-                <input
-                  id="hero-search"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder={ar.heroSearchPlaceholder}
-                />
-                <button type="submit" className="btn btn-cyan">
-                  <SearchIcon width={18} height={18} />
-                  {ar.search}
-                </button>
-              </form>
-
-              <div className="hero-actions anim-up d4">
-                <Link className="btn btn-cyan" href="/listings">
-                  {ar.homeBrowse}
-                </Link>
-                <Link className="btn btn-on-dark" href="/register">
-                  {ar.register}
-                </Link>
-              </div>
-
-              <ul className="hero-points anim-up d5">
-                <li>
-                  <ShieldCheck />
-                  {ar.heroPoint1}
-                </li>
-                <li>
-                  <LockIcon />
-                  {ar.heroPoint2}
-                </li>
-                <li>
-                  <HandshakeIcon />
-                  {ar.heroPoint3}
-                </li>
-              </ul>
-            </div>
-
-            <div className="hero-visual anim-up d3" aria-hidden="true">
-              <span className="float-chip float-chip-1">
-                <FileCheckIcon />
-                {ar.mockFloat1}
-              </span>
-              <div className="mock-card">
-                <div className="mock-cover">
-                  <LogoMark />
-                  <span className="badge badge-accent">{ar.mockVerified}</span>
-                </div>
-                <div className="mock-row">
-                  <span className="mock-title">{ar.areaLabel}: مدينة نصر</span>
-                </div>
-                <div className="mock-row">
-                  <span className="mock-price">2,500,000 جنيه</span>
-                  <span className="chip">120 م²</span>
-                </div>
-                <div className="mock-line" style={{ width: "92%" }} />
-                <div className="mock-line" style={{ width: "74%" }} />
-                <div className="mock-lock">
-                  <LockIcon />
-                  {ar.mockLock}
-                </div>
-              </div>
-              <span className="float-chip float-chip-2">
-                <ShieldCheck />
-                {ar.mockFloat2}
-              </span>
-            </div>
-          </div>
-        </section>
-      </div>
-
-      <div className="page" style={{ paddingTop: 0 }}>
-        {/* ---------- Trust strip ---------- */}
-        <div className="trust-strip">
-          <Reveal>
-            <div className="trust-item">
-              <span className="trust-icon">
-                <ShieldCheck />
-              </span>
-              <div>
-                <strong>{ar.trustTitle1}</strong>
-                <span>{ar.trustText1}</span>
-              </div>
-            </div>
-          </Reveal>
-          <Reveal delay={90}>
-            <div className="trust-item">
-              <span className="trust-icon">
-                <LockIcon />
-              </span>
-              <div>
-                <strong>{ar.trustTitle2}</strong>
-                <span>{ar.trustText2}</span>
-              </div>
-            </div>
-          </Reveal>
-          <Reveal delay={180}>
-            <div className="trust-item">
-              <span className="trust-icon">
-                <FileCheckIcon />
-              </span>
-              <div>
-                <strong>{ar.trustTitle3}</strong>
-                <span>{ar.trustText3}</span>
-              </div>
-            </div>
-          </Reveal>
-        </div>
-
-        {/* ---------- How it works ---------- */}
-        <section className="section" id="how">
-          <Reveal>
-            <div className="section-head">
-              <div>
-                <span className="eyebrow">{ar.homeHowTitle}</span>
-                <h2>{ar.stepsTitle}</h2>
-              </div>
-              <p className="lead">{ar.stepsSubtitle}</p>
-            </div>
-          </Reveal>
-          <div className="steps">
-            <Reveal>
-              <div className="step-card">
-                <div className="step-num" aria-hidden="true" />
-                <h3>{ar.sellerProofTitle}</h3>
-                <p>{ar.homeHow1}</p>
-              </div>
-            </Reveal>
-            <Reveal delay={80}>
-              <div className="step-card">
-                <div className="step-num" aria-hidden="true" />
-                <h3>{ar.sendInquiry}</h3>
-                <p>{ar.homeHow2}</p>
-              </div>
-            </Reveal>
-            <Reveal delay={160}>
-              <div className="step-card">
-                <div className="step-num" aria-hidden="true" />
-                <h3>{ar.approve}</h3>
-                <p>{ar.homeHow3}</p>
-              </div>
-            </Reveal>
-            <Reveal delay={240}>
-              <div className="step-card">
-                <div className="step-num" aria-hidden="true" />
-                <h3>{ar.revealTitle}</h3>
-                <p>{ar.homeHow4}</p>
-              </div>
-            </Reveal>
-          </div>
-        </section>
-
-        {/* ---------- Featured listings ---------- */}
-        <section className="section">
-          <Reveal>
-            <div className="section-head">
-              <div>
-                <span className="eyebrow">{ar.listingsTitle}</span>
-                <h2>{ar.featuredTitle}</h2>
-                <p className="lead">{ar.featuredSubtitle}</p>
-              </div>
-              <Link className="btn btn-sm" href="/listings">
-                {ar.featuredAll}
+      {/* Hero: what it is, who it is for, two actions, and the hidden contact visual */}
+      <section className="hero surface-dark" aria-labelledby="hero-title">
+        <div className="hero-inner">
+          <div>
+            <p className="hero-eyebrow">{ar.heroPill}</p>
+            <h1 id="hero-title">{ar.homeTitle}</h1>
+            <p className="hero-lead">{ar.heroLead}</p>
+            <div className="hero-actions">
+              <Link className="btn btn-cyan" href="/listings">
+                {ar.homeBrowse}
+              </Link>
+              <Link className="btn btn-on-dark" href="/register">
+                {ar.heroListCta}
               </Link>
             </div>
-          </Reveal>
+            <ul className="hero-facts">
+              <li>
+                <ShieldCheck />
+                {ar.heroVerifiedOnly}
+              </li>
+              <li>
+                <LockIcon />
+                {ar.heroDataHidden}
+              </li>
+              <li>
+                <FileCheckIcon />
+                {ar.heroManualReview}
+              </li>
+            </ul>
+          </div>
 
-          {loading && <SkeletonCards count={3} />}
-          {!loading && error && <EmptyState title={ar.featuredError} text={error} icon="⚠" />}
-          {!loading && !error && featured && featured.items.length === 0 && (
-            <EmptyState text={ar.featuredEmpty} title={ar.listingsTitle} icon="🏪" />
-          )}
-          {!loading && !error && featured && featured.items.length > 0 && (
-            <div className="grid">
-              {featured.items.map((listing, index) => (
-                <Reveal key={listing.id} delay={index * 70}>
-                  <ListingCard listing={listing} />
-                </Reveal>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* ---------- Protection ---------- */}
-        <section className="section">
-          <Reveal>
-            <div className="protect">
+          <aside className="contact-card" aria-label={ar.heroVisualTitle}>
+            <div className="contact-card-head">
               <div>
-                <span className="eyebrow" style={{ color: "var(--cyan)" }}>
-                  {ar.homeTrustTitle}
-                </span>
-                <h2>{ar.protectTitle}</h2>
-                <p>{ar.protectSubtitle}</p>
-                <ul className="protect-list">
-                  <li>
-                    <span className="tick">
-                      <CheckIcon />
-                    </span>
-                    <div>
-                      <strong>{ar.protectPoint1Title}</strong>
-                      <span>{ar.protectPoint1Text}</span>
-                    </div>
-                  </li>
-                  <li>
-                    <span className="tick">
-                      <CheckIcon />
-                    </span>
-                    <div>
-                      <strong>{ar.protectPoint2Title}</strong>
-                      <span>{ar.protectPoint2Text}</span>
-                    </div>
-                  </li>
-                  <li>
-                    <span className="tick">
-                      <CheckIcon />
-                    </span>
-                    <div>
-                      <strong>{ar.protectPoint3Title}</strong>
-                      <span>{ar.protectPoint3Text}</span>
-                    </div>
-                  </li>
-                </ul>
+                <strong>{ar.heroVisualTitle}</strong>
+                <div className="small muted">{ar.heroVisualSubtitle}</div>
               </div>
-              <div className="protect-visual" aria-hidden="true">
-                <span className="protect-badge protect-badge-1">{ar.protectBadge1}</span>
-                <div className="lock-ring">
-                  <LockIcon />
-                </div>
-                <span className="protect-badge protect-badge-2">{ar.protectBadge2}</span>
-              </div>
+              <StatusBadge label={ar.verifiedBadge} tone="verified" />
             </div>
-          </Reveal>
-        </section>
+            <dl className="contact-rows">
+              <div className="contact-row">
+                <dt>{ar.areaLabel}</dt>
+                <dd style={{ margin: 0, fontWeight: 600 }}>مدينة نصر</dd>
+              </div>
+              <div className="contact-row">
+                <dt>{ar.heroVisualPriceLabel}</dt>
+                <dd style={{ margin: 0, fontWeight: 600 }}>
+                  <span className="ltr">2,500,000</span> جنيه
+                </dd>
+              </div>
+              <div className="contact-row">
+                <dt>{ar.heroVisualSizeLabel}</dt>
+                <dd style={{ margin: 0, fontWeight: 600 }}>120 م²</dd>
+              </div>
+              <div className="contact-row">
+                <dt>{ar.pharmacyName}</dt>
+                <dd style={{ margin: 0 }}>
+                  <span className="contact-masked">
+                    <LockIcon />
+                    {ar.heroVisualHidden}
+                  </span>
+                </dd>
+              </div>
+              <div className="contact-row">
+                <dt>{ar.exactAddress}</dt>
+                <dd style={{ margin: 0 }}>
+                  <span className="contact-masked">
+                    <LockIcon />
+                    {ar.heroVisualHidden}
+                  </span>
+                </dd>
+              </div>
+              <div className="contact-row">
+                <dt>{ar.phone}</dt>
+                <dd style={{ margin: 0 }}>
+                  <span className="contact-masked">
+                    <LockIcon />
+                    {ar.heroVisualHidden}
+                  </span>
+                </dd>
+              </div>
+            </dl>
+            <div className="contact-steps">
+              <strong>{ar.heroVisualConditionsTitle}</strong>
+              <Checklist items={CONTACT_CONDITIONS} />
+            </div>
+          </aside>
+        </div>
+      </section>
 
-        {/* ---------- Final CTA ---------- */}
-        <section className="section">
-          <Reveal>
-            <div className="cta-band">
-              <h2>{ar.ctaTitle}</h2>
-              <p>{ar.ctaSubtitle}</p>
-              <div className="row">
-                <Link className="btn btn-cyan" href="/register">
-                  {ar.register}
-                </Link>
-                <Link className="btn btn-on-dark" href="/listings">
-                  {ar.browseListingsCta}
-                </Link>
-              </div>
+      {/* How it works: real sequence */}
+      <section className="section" aria-labelledby="how-title">
+        <div className="section-head">
+          <div>
+            <span className="eyebrow">{ar.homeHowTitle}</span>
+            <h2 id="how-title">{ar.howTitle}</h2>
+          </div>
+          <p>{ar.howSubtitle}</p>
+        </div>
+        <ol className="how-list">
+          {STEPS.map((step, index) => (
+            <li className="how-item" key={step.title}>
+              <span className="how-num" aria-hidden="true">
+                {index + 1}
+              </span>
+              <h3>{step.title}</h3>
+              <p>{step.text}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {/* What verified means and does not mean */}
+      <section className="section" aria-labelledby="verify-title">
+        <div className="section-head">
+          <div>
+            <h2 id="verify-title">{ar.verifyTitle}</h2>
+          </div>
+          <p>{ar.verifySubtitle}</p>
+        </div>
+        <div className="verify-panel">
+          <div className="verify-col">
+            <h3>
+              <ShieldCheck />
+              {ar.verifyMeansTitle}
+            </h3>
+            <ul>
+              {VERIFY_MEANS.map((line) => (
+                <li key={line}>
+                  <CheckIcon />
+                  <span>{line}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="verify-col">
+            <h3>
+              <AlertIcon />
+              {ar.verifyNotTitle}
+            </h3>
+            <ul>
+              {VERIFY_NOT.map((line) => (
+                <li key={line}>
+                  <AlertIcon />
+                  <span>{line}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      {/* Privacy for sellers */}
+      <section className="section" aria-labelledby="privacy-title">
+        <div className="grid-2">
+          <div className="stack-sm">
+            <h2 id="privacy-title">{ar.privacyTitle}</h2>
+            <p className="lead" style={{ margin: 0 }}>
+              {ar.privacyLead}
+            </p>
+            <ul className="checklist" style={{ marginTop: "var(--s3)" }}>
+              {PRIVACY_POINTS.map((point) => (
+                <li className="check-item check-ok" key={point.title}>
+                  <span className="check-icon" aria-hidden="true">
+                    <LockIcon />
+                  </span>
+                  <span>
+                    <strong style={{ display: "block", color: "var(--olive)" }}>{point.title}</strong>
+                    <span className="muted small">{point.text}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="card stack-sm">
+            <h3>{ar.ctaSeller}</h3>
+            <p className="muted small" style={{ margin: 0 }}>
+              {ar.registerAsideText}
+            </p>
+            <ol className="checklist" style={{ counterReset: "none" }}>
+              <li className="check-item">
+                <span className="check-icon" aria-hidden="true" style={{ background: "var(--surface-2)" }}>
+                  <ClockIcon />
+                </span>
+                <span>{ar.homeHow1}</span>
+              </li>
+              <li className="check-item">
+                <span className="check-icon" aria-hidden="true" style={{ background: "var(--surface-2)" }}>
+                  <ClockIcon />
+                </span>
+                <span>{ar.verifyMeans3}</span>
+              </li>
+              <li className="check-item">
+                <span className="check-icon" aria-hidden="true" style={{ background: "var(--surface-2)" }}>
+                  <LockIcon />
+                </span>
+                <span>{ar.heroDataHidden}</span>
+              </li>
+            </ol>
+            <div>
+              <Link className="btn btn-primary" href="/register">
+                {ar.register}
+              </Link>
             </div>
-          </Reveal>
-        </section>
-      </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Latest verified listings */}
+      <section className="section" aria-labelledby="latest-title">
+        <div className="section-head">
+          <div>
+            <h2 id="latest-title">{ar.latestTitle}</h2>
+            <p>{ar.latestSubtitle}</p>
+          </div>
+          <Link className="btn btn-outline btn-sm" href="/listings">
+            {ar.latestAll}
+          </Link>
+        </div>
+
+        {loading && <SkeletonCards count={3} />}
+        {!loading && error && <ErrorState message={error} onRetry={load} />}
+        {!loading && !error && featured && featured.items.length === 0 && (
+          <EmptyState text={ar.featuredEmpty} title={ar.noListingsTitle} />
+        )}
+        {!loading && !error && featured && featured.items.length > 0 && (
+          <div className="grid">
+            {featured.items.map((listing) => (
+              <ListingCard key={listing.id} listing={listing} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* FAQ */}
+      <section className="section" aria-labelledby="faq-title">
+        <div className="section-head">
+          <div>
+            <h2 id="faq-title">{ar.faqTitle}</h2>
+          </div>
+        </div>
+        <div className="faq" style={{ maxWidth: 900 }}>
+          {FAQ.map((item) => (
+            <details key={item.q}>
+              <summary>{item.q}</summary>
+              <p>{item.a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      {/* Final action */}
+      <section className="section">
+        <div className="cta-band">
+          <div>
+            <h2>{ar.ctaTitle}</h2>
+            <p>{ar.ctaSubtitle}</p>
+          </div>
+          <div className="row">
+            <Link className="btn btn-cyan" href="/register">
+              {ar.ctaSeller}
+            </Link>
+            <Link className="btn btn-on-dark" href="/listings">
+              {ar.ctaBrowse}
+            </Link>
+          </div>
+        </div>
+      </section>
     </>
   );
 }
