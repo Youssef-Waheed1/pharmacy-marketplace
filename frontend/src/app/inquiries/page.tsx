@@ -2,13 +2,30 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { EmptyState, ErrorState, LoadingState, StatusBadge } from "@/components/PageState";
+import { EmptyState, ErrorState, LoadingState, PageHeader, StatusBadge } from "@/components/PageState";
 import { api, errorMessage } from "@/lib/api";
-import { formatDate, formatPrice } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import { inquiryStatusLabels } from "@/lib/labels";
 import { ar } from "@/lib/strings";
-import type { InquiryBuyerView } from "@/lib/types";
+import type { InquiryBuyerView, InquiryStatus } from "@/lib/types";
 import { useSession } from "@/lib/useSession";
+
+function statusTone(status: InquiryStatus) {
+  if (status === "approved") return "verified" as const;
+  if (status === "pending") return "warn" as const;
+  if (status === "rejected" || status === "blocked") return "danger" as const;
+  return "neutral" as const;
+}
+
+function nextLine(inquiry: InquiryBuyerView): string {
+  if (inquiry.status === "blocked") return ar.revealSupport;
+  if (inquiry.status === "pending") {
+    return inquiry.agreement_status === "pending" ? ar.agreementPending : ar.revealMissingInquiryApproved;
+  }
+  if (inquiry.status === "approved") return ar.inquiryNext3;
+  if (inquiry.status === "rejected") return ar.inquiryRejectedToast;
+  return ar.withdrawnToast;
+}
 
 export default function MyInquiriesPage() {
   const session = useSession({ requireAuth: true });
@@ -50,36 +67,51 @@ export default function MyInquiriesPage() {
 
   return (
     <div className="page stack">
-      <h1>{ar.myInquiriesTitle}</h1>
+      <PageHeader
+        title={ar.myInquiriesTitle}
+        subtitle={ar.inquiriesLead}
+        actions={
+          <Link className="btn btn-outline" href="/listings">
+            {ar.homeBrowse}
+          </Link>
+        }
+      />
       {!buyerVerified && (
-        <div className="panel-note">
-          {ar.notVerifiedBuyer}{" "}
-          <Link href="/verification">{ar.goVerify}</Link>
+        <div className="panel-note panel-note-warn">
+          {ar.notVerifiedBuyer} <Link href="/verification">{ar.goVerify}</Link>
         </div>
       )}
       {error && <ErrorState message={error} onRetry={load} />}
-      {!error && items.length === 0 ? (
-        <EmptyState />
-      ) : (
-        <div className="stack">
+      {!error && items.length === 0 && (
+        <EmptyState title={ar.myInquiriesTitle} text={ar.empty}>
+          <Link className="btn btn-primary btn-sm" href="/listings">
+            {ar.homeBrowse}
+          </Link>
+        </EmptyState>
+      )}
+      {!error && items.length > 0 && (
+        <div className="stack-sm">
           {items.map((inquiry) => (
-            <article className="card stack" key={inquiry.id}>
-              <div className="row" style={{ justifyContent: "space-between" }}>
-                <strong>
-                  {inquiry.listing_area} — {formatPrice(inquiry.listing_price)}
-                </strong>
+            <article className="card" key={inquiry.id}>
+              <div className="row-between">
+                <div>
+                  <h2 style={{ margin: 0, fontSize: "var(--fs-lg)" }}>{inquiry.listing_area}</h2>
+                  <div className="listing-price" style={{ fontSize: "var(--fs-base)" }}>
+                    <span className="ltr">{inquiry.listing_price.toLocaleString("en-US")}</span> جنيه
+                  </div>
+                </div>
                 <StatusBadge
                   label={inquiryStatusLabels[inquiry.status]}
-                  accent={inquiry.status === "approved"}
+                  tone={statusTone(inquiry.status)}
                 />
               </div>
-              <p className="small" style={{ margin: 0 }}>
-                {inquiry.message}
+              <p className="small" style={{ margin: "var(--s3) 0", color: "var(--muted)" }}>
+                {nextLine(inquiry)}
               </p>
-              <div className="row" style={{ justifyContent: "space-between" }}>
+              <div className="row-between">
                 <span className="muted small">{formatDate(inquiry.created_at)}</span>
                 <Link className="btn btn-sm btn-primary" href={`/inquiries/${inquiry.id}`}>
-                  {ar.inquiryDetailsTitle}
+                  {ar.viewInquiry}
                 </Link>
               </div>
             </article>
