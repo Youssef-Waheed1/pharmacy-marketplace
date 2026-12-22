@@ -5,11 +5,13 @@ from fastapi import FastAPI
 from app.api.routes import (
     admin,
     auth,
+    deals,
     health,
     inquiries,
     listing_files,
     listings,
     verifications,
+    viewings,
 )
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
@@ -38,6 +40,8 @@ def create_app() -> FastAPI:
     app.include_router(listings.router)
     app.include_router(listing_files.router)
     app.include_router(inquiries.router)
+    app.include_router(viewings.router)
+    app.include_router(deals.router)
     app.include_router(admin.router)
     return app
 

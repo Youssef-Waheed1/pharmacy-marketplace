@@ -249,6 +249,52 @@ def approve_inquiry(
     return {"inquiry_id": inquiry_id, "deal_id": decision.json()["deal_id"]}
 
 
+def future_time(days: int = 3) -> str:
+    from datetime import datetime, timedelta, timezone
+
+    return (datetime.now(timezone.utc) + timedelta(days=days)).isoformat()
+
+
+def request_viewing(
+    client: TestClient,
+    token: str,
+    inquiry_id: int,
+    days: int = 3,
+    note: str | None = None,
+):
+    body: dict = {"requested_time": future_time(days)}
+    if note is not None:
+        body["note"] = note
+    return client.post(
+        f"/inquiries/{inquiry_id}/viewings", headers=auth(token), json=body
+    )
+
+
+def advance_deal(client: TestClient, seller_token: str, deal_id: int, to_state: str):
+    return client.post(
+        f"/deals/{deal_id}/transition",
+        headers=auth(seller_token),
+        json={"to": to_state},
+    )
+
+
+def advance_deal_ok(client: TestClient, seller_token: str, deal_id: int, to_state: str) -> dict:
+    response = advance_deal(client, seller_token, deal_id, to_state)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def send_inquiry_with_agreement(client: TestClient, buyer_token: str, listing_id: int) -> int:
+    inquiry = send_inquiry(client, buyer_token, listing_id)
+    assert inquiry.status_code == 201, inquiry.text
+    inquiry_id = inquiry.json()["id"]
+    agreement = client.post(
+        f"/inquiries/{inquiry_id}/agreement/accept", headers=auth(buyer_token)
+    )
+    assert agreement.status_code == 200, agreement.text
+    return inquiry_id
+
+
 def verify_user(
     client: TestClient,
     admin_token: str,
