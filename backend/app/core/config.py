@@ -3,7 +3,8 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+ENV_FILE = BACKEND_DIR / ".env"
 
 
 class Settings(BaseSettings):
@@ -19,6 +20,8 @@ class Settings(BaseSettings):
     database_url: str = (
         "postgresql+psycopg://pharmacy:pharmacy@localhost:5432/pharmacy_marketplace"
     )
+    jwt_secret: str = "dev-only-secret-change-in-production-0123456789abcdef"
+    storage_dir: str = "storage/private"
 
 
 @lru_cache

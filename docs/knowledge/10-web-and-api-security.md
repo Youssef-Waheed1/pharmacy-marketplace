@@ -137,5 +137,32 @@ When you sit with a real client later, one of the fastest ways to lose trust is 
 
 In this project we practice the same discipline early:
 > Protect contact data and documents as if real money and real licenses depend on it — because later they will.
+
+---
+
+## 9. From our code: Authentication, Authorization, Private Files
+
+**Password hashing and JWT** — `backend/app/core/security.py`
+- Passwords are hashed with bcrypt. We never store or return the plain password.
+- The JWT stores only the user id (`sub`) and expiry. The role is read from the database on each request, so a role change takes effect immediately.
+- `verify_password` returns `False` on malformed hashes instead of crashing.
+
+**Dependencies** — `backend/app/api/deps.py`
+- `get_current_user` returns 401 when the token is missing or bad.
+- `require_admin` returns 403 for a normal user.
+- Ownership checks live in the service layer and raise a 404 when the user should not even know the record exists.
+
+**Private files** — `backend/app/storage/private.py`, `backend/app/services/files.py`
+- Files are stored under random names in a private folder, outside any public path.
+- File type comes from the first bytes (magic bytes), not from the client's file name or header.
+- Only an authorized route reads a file, and Admin reads are written to `audit_logs`.
+
+**Interview questions**
+1. Why do we store only the user id in the JWT and read the role from the database?
+   - Answer: a token cannot be changed by the server, so a revoked role would stay valid until the token expires. Reading the role from the database makes blocks and role changes take effect at once.
+2. Why check the file type from magic bytes instead of the `Content-Type` header?
+   - Answer: the client controls the header. Magic bytes show what the file really is.
+3. How do we stop a user from downloading another user's proof?
+   - Answer: the route loads the row and compares `verification.user_id` with the current user. A mismatch returns 404, and Admin downloads are logged.
 ```
 

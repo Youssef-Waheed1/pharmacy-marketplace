@@ -100,5 +100,30 @@ In our FastAPI app we want:
 - Proper status codes
 - Validation on every endpoint
 - Health check endpoint (`/health`)
+
+---
+
+## From our code: One Error Format (Phase 1, step 1-3)
+
+**Files:** `backend/app/core/errors.py`, `backend/app/core/errors.py` handlers, tests in `backend/tests/test_errors.py`
+
+Every error response has the same shape:
+
+```json
+{"error": {"code": "NOT_FOUND", "message": "Not found", "details": []}}
+```
+
+- Routes raise `AppError(code, message, status_code)`. Handlers turn it into this shape.
+- `RequestValidationError` becomes 422 `VALIDATION_ERROR`. `details` holds `field`, `message` and `type`. We never echo the input value back.
+- Unknown routes get 404 `NOT_FOUND`. Unexpected errors get 500 `INTERNAL_ERROR` with a fixed message. The traceback goes to the server log only.
+- Tests check the shape, status code and that secret text does not appear in the response.
+
+**Interview questions**
+1. Why is a fixed error format useful for the frontend?
+   - Answer: one parser handles every error: read `code`, show `message`, mark `details[].field` on the form.
+2. Why do we not return the invalid input value in the error details?
+   - Answer: the input can hold a password or contact data. Echoing it would put that data into logs and responses.
+3. Why does the login error say the same thing for a wrong email and a wrong password?
+   - Answer: a different message tells an attacker which emails are registered.
 ```
 
