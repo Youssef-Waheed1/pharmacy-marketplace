@@ -620,7 +620,7 @@ img {
   cursor: pointer;
   text-decoration: none;
   white-space: nowrap;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
 }
 
 .btn:hover:not(:disabled) {
@@ -632,6 +632,11 @@ img {
 .btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+  transition-duration: 0.08s;
 }
 
 .btn-primary {
@@ -1307,6 +1312,7 @@ tr:last-child td {
   border-color: var(--olive);
   color: var(--bone);
   box-shadow: 0 0 0 4px var(--surface-2);
+  animation: stepIn 0.26s ease-out both;
 }
 
 .stepper-item.current .step-label {
@@ -1454,6 +1460,7 @@ tr:last-child td {
   display: grid;
   place-items: center;
   padding: var(--s4);
+  animation: fadeIn 0.18s ease both;
 }
 
 .modal {
@@ -1464,6 +1471,7 @@ tr:last-child td {
   border-radius: var(--radius);
   padding: var(--s6);
   box-shadow: var(--shadow-lg);
+  animation: dialogIn 0.2s ease both;
 }
 
 .modal h2 {
@@ -1510,7 +1518,7 @@ tr:last-child td {
   font-size: 0.95rem;
   box-shadow: var(--shadow-md);
   pointer-events: auto;
-  animation: pageIn 0.2s ease both;
+  animation: toastIn 0.2s ease both;
 }
 
 .toast svg {
@@ -2154,6 +2162,183 @@ tr:last-child td {
 }
 
 /* ---------- Motion (subtle only) ---------- */
+/* Dialog, toast, mobile menu, active step and reveal feedback. */
+.reveal-card.is-unlocked .btn-primary {
+  animation: unlockIn 0.28s ease both;
+}
+
+.reveal-panel {
+  animation: revealIn 0.3s ease both;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes dialogIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes stepIn {
+  from {
+    transform: scale(0.7);
+    opacity: 0.4;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes unlockIn {
+  from {
+    transform: translateY(3px);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes revealIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- Landing hero sequence: hidden -> approved -> revealed ---------- */
+/* Plays once in about 1.4s. Last state stays visible. */
+.seq-badge-wrap {
+  display: inline-grid;
+}
+
+.seq-badge-wrap > * {
+  grid-area: 1 / 1;
+  justify-self: end;
+}
+
+.seq-badge-wait {
+  animation: seqHide 0.25s ease forwards;
+  animation-delay: 0.5s;
+}
+
+.seq-badge-ok {
+  opacity: 0;
+  animation: seqShow 0.3s ease forwards;
+  animation-delay: 0.55s;
+}
+
+.contact-value {
+  display: grid;
+  justify-items: end;
+  margin: 0;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.contact-value > * {
+  grid-area: 1 / 1;
+}
+
+.seq-masked {
+  animation: seqHide 0.25s ease forwards;
+  animation-delay: 0.9s;
+}
+
+.seq-value {
+  opacity: 0;
+  animation: seqShow 0.3s ease forwards;
+  animation-delay: 1s;
+}
+
+.seq-conditions li:nth-child(2) {
+  --seq-d: 0.2s;
+}
+
+.seq-conditions li:nth-child(3) {
+  --seq-d: 0.38s;
+}
+
+.seq-conditions li:nth-child(4) {
+  --seq-d: 0.56s;
+}
+
+.seq-conditions .seq-cond .check-icon {
+  position: relative;
+  background: var(--surface-2);
+  color: var(--muted);
+  animation: seqOkBg 0.2s ease forwards;
+  animation-delay: var(--seq-d, 0s);
+}
+
+.seq-conditions .seq-cond .check-icon svg {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+
+.seq-conditions .seq-cond .check-icon svg:first-child {
+  animation: seqHide 0.2s ease forwards;
+  animation-delay: var(--seq-d, 0s);
+}
+
+.seq-conditions .seq-cond .check-icon svg:last-child {
+  opacity: 0;
+  animation: seqShow 0.2s ease forwards;
+  animation-delay: var(--seq-d, 0s);
+}
+
+@keyframes seqHide {
+  to {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes seqShow {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes seqOkBg {
+  to {
+    background: var(--success-bg);
+    color: var(--success);
+  }
+}
 @keyframes pageIn {
   from {
     opacity: 0;
@@ -2226,16 +2411,26 @@ tr:last-child td {
 
   .mobile-nav {
     display: block;
-    max-height: 0;
-    overflow: hidden;
-    transition: max-height 0.2s ease;
+    position: absolute;
+    top: 100%;
+    inset-inline: 0;
+    max-height: 70vh;
+    overflow-y: auto;
     background: var(--olive-deep);
     border-top: 1px solid var(--on-olive-line);
+    box-shadow: var(--shadow-md);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-8px);
+    pointer-events: none;
+    transition: transform 0.2s ease, opacity 0.2s ease, visibility 0.2s ease;
   }
 
   .mobile-nav.open {
-    max-height: 70vh;
-    overflow-y: auto;
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    pointer-events: auto;
   }
 
   .mobile-nav-inner {
@@ -2379,8 +2574,10 @@ tr:last-child td {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
     scroll-behavior: auto !important;
   }
 

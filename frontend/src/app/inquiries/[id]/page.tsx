@@ -378,7 +378,11 @@ export default function InquiryDetailPage() {
       </section>
 
       {/* Reveal: conditions checklist + button + contact data */}
-      <section className="card stack-sm">
+      <section
+        className={`card stack-sm reveal-card${
+          revealMissing === null && !contact ? " is-unlocked" : ""
+        }`}
+      >
         <div className="card-head">
           <h2>{ar.revealTitle}</h2>
           {contact ? (
@@ -411,7 +415,7 @@ export default function InquiryDetailPage() {
           </button>
         </div>
         {contact && (
-          <div className="card-nested">
+          <div className="card-nested reveal-panel">
             <dl className="kv">
               <dt>{ar.pharmacyName}</dt>
               <dd>{contact.pharmacy_name}</dd>

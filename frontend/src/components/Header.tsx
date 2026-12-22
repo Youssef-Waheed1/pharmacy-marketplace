@@ -103,7 +103,7 @@ export default function Header() {
         </button>
       </div>
 
-      <div id="mobile-nav" className={`mobile-nav${open ? " open" : ""}`}>
+      <div id="mobile-nav" className={`mobile-nav${open ? " open" : ""}`} aria-hidden={!open}>
         <nav className="mobile-nav-inner" aria-label={ar.mainNav}>
           {mainLinks.map(renderLink)}
           {!loading && !user && (

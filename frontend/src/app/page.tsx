@@ -11,8 +11,7 @@ import {
   ShieldCheck,
 } from "@/components/Icons";
 import ListingCard from "@/components/ListingCard";
-import { Checklist, type CheckItem } from "@/components/Progress";
-import { EmptyState, ErrorState, SkeletonCards, StatusBadge } from "@/components/PageState";
+import { EmptyState, ErrorState, SkeletonCards } from "@/components/PageState";
 import { api, errorMessage } from "@/lib/api";
 import { ar } from "@/lib/strings";
 import type { ListingListResponse } from "@/lib/types";
@@ -40,13 +39,6 @@ const FAQ = [
   { q: ar.faq4q, a: ar.faq4a },
   { q: ar.faq5q, a: ar.faq5a },
   { q: ar.faq6q, a: ar.faq6a },
-];
-
-const CONTACT_CONDITIONS: CheckItem[] = [
-  { label: "المشتري موثق كصيدلي", ok: true },
-  { label: "البائع وافق على طلب الاهتمام", ok: false, current: true },
-  { label: "المشتري قبل اتفاقية العمولة", ok: false },
-  { label: "توجد صفقة نشطة", ok: false },
 ];
 
 export default function HomePage() {
@@ -110,7 +102,10 @@ export default function HomePage() {
                 <strong>{ar.heroVisualTitle}</strong>
                 <div className="small muted">{ar.heroVisualSubtitle}</div>
               </div>
-              <StatusBadge label={ar.verifiedBadge} tone="verified" />
+              <span className="seq-badge-wrap">
+                <span className="badge badge-warn seq-badge-wait">{ar.heroVisualWaiting}</span>
+                <span className="badge badge-verified seq-badge-ok">{ar.mockVerified}</span>
+              </span>
             </div>
             <dl className="contact-rows">
               <div className="contact-row">
@@ -129,35 +124,66 @@ export default function HomePage() {
               </div>
               <div className="contact-row">
                 <dt>{ar.pharmacyName}</dt>
-                <dd style={{ margin: 0 }}>
-                  <span className="contact-masked">
+                <dd className="contact-value">
+                  <span className="contact-masked seq-masked" aria-hidden="true">
                     <LockIcon />
                     {ar.heroVisualHidden}
                   </span>
+                  <span className="seq-value">صيدلية مثال</span>
                 </dd>
               </div>
               <div className="contact-row">
                 <dt>{ar.exactAddress}</dt>
-                <dd style={{ margin: 0 }}>
-                  <span className="contact-masked">
+                <dd className="contact-value">
+                  <span className="contact-masked seq-masked" aria-hidden="true">
                     <LockIcon />
                     {ar.heroVisualHidden}
                   </span>
+                  <span className="seq-value">12 شارع مثال، مدينة نصر</span>
                 </dd>
               </div>
               <div className="contact-row">
                 <dt>{ar.phone}</dt>
-                <dd style={{ margin: 0 }}>
-                  <span className="contact-masked">
+                <dd className="contact-value">
+                  <span className="contact-masked seq-masked" aria-hidden="true">
                     <LockIcon />
                     {ar.heroVisualHidden}
                   </span>
+                  <span className="seq-value ltr">01000000000</span>
                 </dd>
               </div>
             </dl>
             <div className="contact-steps">
               <strong>{ar.heroVisualConditionsTitle}</strong>
-              <Checklist items={CONTACT_CONDITIONS} />
+              <ul className="checklist seq-conditions">
+                <li className="check-item check-ok">
+                  <span className="check-icon" aria-hidden="true">
+                    <CheckIcon />
+                  </span>
+                  <span>المشتري موثق كصيدلي</span>
+                </li>
+                <li className="check-item check-missing seq-cond">
+                  <span className="check-icon" aria-hidden="true">
+                    <AlertIcon />
+                    <CheckIcon />
+                  </span>
+                  <span>البائع وافق على طلب الاهتمام</span>
+                </li>
+                <li className="check-item check-missing seq-cond">
+                  <span className="check-icon" aria-hidden="true">
+                    <AlertIcon />
+                    <CheckIcon />
+                  </span>
+                  <span>المشتري قبل اتفاقية العمولة</span>
+                </li>
+                <li className="check-item check-missing seq-cond">
+                  <span className="check-icon" aria-hidden="true">
+                    <AlertIcon />
+                    <CheckIcon />
+                  </span>
+                  <span>توجد صفقة نشطة</span>
+                </li>
+              </ul>
             </div>
           </aside>
         </div>
