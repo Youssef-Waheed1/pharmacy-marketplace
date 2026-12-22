@@ -9,8 +9,13 @@ from app.db.session import get_db
 from app.models.user import User
 from app.models.verification import Verification
 from app.schemas.listing import ListingManage, ListingRejectRequest
+from app.schemas.listing_file import DocumentPublic, FileReviewRequest, PhotoPublic
+from app.schemas.inquiry import InquiryDecisionResponse
+from pydantic import BaseModel
 from app.schemas.verification import VerificationAdminPublic, VerificationReviewRequest
+from app.services import inquiry as inquiry_service
 from app.services import listing as listing_service
+from app.services import listing_files as files_service
 from app.services.audit import log_event
 from app.services.verification import (
     restore_verification,
@@ -195,3 +200,90 @@ def admin_end_suspended_listing(
 ) -> dict:
     listing = listing_service.end_suspended_listing(db, admin, listing_id)
     return listing_service.serialize_manage(listing)
+
+
+# ---- Listing documents and photos ----
+
+
+@router.get("/listings/{listing_id}/documents", response_model=list[DocumentPublic])
+def admin_list_documents(
+    listing_id: int,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> list[DocumentPublic]:
+    listing = listing_service.get_listing(db, listing_id)
+    documents = files_service.list_own_documents(db, listing, admin)
+    return [DocumentPublic.model_validate(item) for item in documents]
+
+
+@router.get("/listings/{listing_id}/photos", response_model=list[PhotoPublic])
+def admin_list_photos(
+    listing_id: int,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> list[PhotoPublic]:
+    listing = listing_service.get_listing(db, listing_id)
+    photos = files_service.list_own_photos(db, listing, admin)
+    return [PhotoPublic.model_validate(item) for item in photos]
+
+
+@router.post("/documents/{document_id}/review", response_model=DocumentPublic)
+def admin_review_document(
+    document_id: int,
+    payload: FileReviewRequest,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> DocumentPublic:
+    document = files_service.review_document(
+        db, admin, document_id, payload.decision, payload.note
+    )
+    return DocumentPublic.model_validate(document)
+
+
+@router.post("/photos/{photo_id}/review", response_model=PhotoPublic)
+def admin_review_photo(
+    photo_id: int,
+    payload: FileReviewRequest,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> PhotoPublic:
+    photo = files_service.review_photo(db, admin, photo_id, payload.decision, payload.note)
+    return PhotoPublic.model_validate(photo)
+
+
+# ---- Inquiries and users ----
+
+
+class UserBlockResponse(BaseModel):
+    id: int
+    is_blocked: bool
+
+
+@router.post("/inquiries/{inquiry_id}/block", response_model=InquiryDecisionResponse)
+def admin_block_inquiry(
+    inquiry_id: int,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> InquiryDecisionResponse:
+    inquiry = inquiry_service.block_inquiry(db, admin, inquiry_id)
+    return InquiryDecisionResponse(id=inquiry.id, status=inquiry.status, deal_id=None)
+
+
+@router.post("/users/{user_id}/block", response_model=UserBlockResponse)
+def admin_block_user(
+    user_id: int,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> UserBlockResponse:
+    user = inquiry_service.block_user(db, admin, user_id)
+    return UserBlockResponse(id=user.id, is_blocked=user.is_blocked)
+
+
+@router.post("/users/{user_id}/unblock", response_model=UserBlockResponse)
+def admin_unblock_user(
+    user_id: int,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> UserBlockResponse:
+    user = inquiry_service.unblock_user(db, admin, user_id)
+    return UserBlockResponse(id=user.id, is_blocked=user.is_blocked)

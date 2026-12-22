@@ -164,5 +164,30 @@ In this project we practice the same discipline early:
    - Answer: the client controls the header. Magic bytes show what the file really is.
 3. How do we stop a user from downloading another user's proof?
    - Answer: the route loads the row and compares `verification.user_id` with the current user. A mismatch returns 404, and Admin downloads are logged.
+
+---
+
+## 10. From our code: The Contact Release Rule (Phase 1, steps 8-9)
+
+**Files:** `backend/app/services/reveal.py`, `backend/app/services/inquiry.py`, tests in `backend/tests/test_reveal.py`
+
+- The buyer calls `POST /inquiries/{id}/contact`. The service checks at call time:
+  1. the inquiry is approved;
+  2. the buyer is not blocked and is still a verified buyer;
+  3. the commission agreement is accepted;
+  4. the listing is verified and not suspended;
+  5. the inquiry's deal exists and is not cancelled.
+- If one check fails, the answer is 403 `REVEAL_NOT_ALLOWED` with a generic message. The reason goes to the audit log only.
+- Every attempt is logged: `reveal.succeeded` or `reveal.failed` with the reason. The log never stores the phone or address.
+- `revealed_at` is set on the first success. The log keeps every later success too.
+- If the requester is not the buyer of the inquiry, the answer is 404. This hides whether the inquiry exists.
+
+**Interview questions**
+1. Why do we re-check every condition on each call and not store one "allowed" flag?
+   - Answer: a block, a revocation, a suspension or a cancelled deal can happen after approval. A stored flag would be out of date.
+2. Why is the failed-reveal reason only in the audit log?
+   - Answer: the buyer needs to know "not allowed", not which exact check failed. Admin needs the detail for support.
+3. Why does a failed reveal still write a log row?
+   - Answer: repeated failed attempts are a signal of abuse. Admin can see them and block the buyer.
 ```
 

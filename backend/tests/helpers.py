@@ -143,6 +143,112 @@ def create_verified_listing(
     return response.json()
 
 
+def make_jpeg_with_metadata() -> bytes:
+    app1_payload = b"Exif\x00\x00GPS 30.0444,31.2357\x00secret-camera"
+    app1 = b"\xff\xe1" + (len(app1_payload) + 2).to_bytes(2, "big") + app1_payload
+    sos_payload = b"\x01\x01\x00\x00"
+    sos = b"\xff\xda" + (len(sos_payload) + 2).to_bytes(2, "big") + sos_payload
+    scan = b"\x12\x34\x56\x78"
+    return b"\xff\xd8" + app1 + sos + scan + b"\xff\xd9"
+
+
+def make_png_with_text() -> bytes:
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return len(data).to_bytes(4, "big") + kind + data + b"\x00\x00\x00\x00"
+
+    signature = b"\x89PNG\r\n\x1a\n"
+    ihdr = chunk(b"IHDR", b"\x00" * 13)
+    text = chunk(b"tEXt", b"Comment\x00GPS 30.0444,31.2357")
+    iend = chunk(b"IEND", b"")
+    return signature + ihdr + text + iend
+
+
+def upload_document(
+    client: TestClient,
+    token: str,
+    listing_id: int,
+    data: bytes = FAKE_PDF,
+    doc_type: str = "license",
+    filename: str = "my-secret-license.pdf",
+    content_type: str = "application/pdf",
+):
+    return client.post(
+        f"/listings/{listing_id}/documents",
+        headers=auth(token),
+        data={"doc_type": doc_type},
+        files={"file": (filename, data, content_type)},
+    )
+
+
+def upload_photo(
+    client: TestClient,
+    token: str,
+    listing_id: int,
+    data: bytes | None = None,
+    filename: str = "front.jpg",
+    content_type: str = "image/jpeg",
+):
+    return client.post(
+        f"/listings/{listing_id}/photos",
+        headers=auth(token),
+        files={"file": (filename, data if data is not None else make_jpeg_with_metadata(), content_type)},
+    )
+
+
+INQUIRY_MESSAGE = "I am interested in this pharmacy and want to know more about the sale."
+
+
+def setup_market(client: TestClient) -> dict:
+    """Admin, verified seller with a verified listing, and a verified buyer."""
+    _, admin_token = register_admin(client)
+    seller, seller_token = register_verified(client, admin_token)
+    listing = create_verified_listing(client, seller_token, admin_token)
+    buyer, buyer_token = register_verified(client, admin_token, kind="buyer")
+    return {
+        "admin_token": admin_token,
+        "seller": seller,
+        "seller_token": seller_token,
+        "listing": listing,
+        "buyer": buyer,
+        "buyer_token": buyer_token,
+    }
+
+
+def send_inquiry(
+    client: TestClient,
+    token: str,
+    listing_id: int,
+    message: str = INQUIRY_MESSAGE,
+):
+    return client.post(
+        f"/listings/{listing_id}/inquiries",
+        headers=auth(token),
+        json={"message": message},
+    )
+
+
+def approve_inquiry(
+    client: TestClient,
+    seller_token: str,
+    buyer_token: str,
+    listing_id: int,
+) -> dict:
+    inquiry = send_inquiry(client, buyer_token, listing_id)
+    assert inquiry.status_code == 201, inquiry.text
+    inquiry_id = inquiry.json()["id"]
+    agreement = client.post(
+        f"/inquiries/{inquiry_id}/agreement/accept", headers=auth(buyer_token)
+    )
+    assert agreement.status_code == 200, agreement.text
+    decision = client.post(
+        f"/inquiries/{inquiry_id}/decision",
+        headers=auth(seller_token),
+        json={"decision": "approve"},
+    )
+    assert decision.status_code == 200, decision.text
+    return {"inquiry_id": inquiry_id, "deal_id": decision.json()["deal_id"]}
+
+
 def verify_user(
     client: TestClient,
     admin_token: str,

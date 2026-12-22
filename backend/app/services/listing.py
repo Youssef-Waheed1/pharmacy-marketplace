@@ -131,29 +131,34 @@ def update_listing(
         if "whatsapp" in private_updates:
             listing.private.whatsapp = private_updates["whatsapp"]
 
-    if listing.status == STATUS_VERIFIED:
-        listing.status = STATUS_PENDING
-        listing.suspended_reason = None
-        db.flush()
-        log_event(
-            db,
-            actor_id=actor.id,
-            action="listing.material_edit",
-            entity_type="listing",
-            entity_id=listing.id,
-        )
-        freeze_listing_deals(db, listing, actor_id=actor.id, reason="material_edit")
-    else:
-        log_event(
-            db,
-            actor_id=actor.id,
-            action="listing.updated",
-            entity_type="listing",
-            entity_id=listing.id,
-        )
+    log_event(
+        db,
+        actor_id=actor.id,
+        action="listing.updated",
+        entity_type="listing",
+        entity_id=listing.id,
+    )
+    mark_listing_edited(db, listing, actor.id)
     db.commit()
     db.refresh(listing)
     return listing
+
+
+def mark_listing_edited(db: Session, listing: Listing, actor_id: int | None) -> None:
+    """A verified listing returns to pending after any edit. Its open deals freeze."""
+    if listing.status != STATUS_VERIFIED:
+        return
+    listing.status = STATUS_PENDING
+    listing.suspended_reason = None
+    db.flush()
+    log_event(
+        db,
+        actor_id=actor_id,
+        action="listing.material_edit",
+        entity_type="listing",
+        entity_id=listing.id,
+    )
+    freeze_listing_deals(db, listing, actor_id=actor_id, reason="material_edit")
 
 
 def submit_listing(db: Session, listing: Listing, actor: User) -> Listing:
@@ -377,17 +382,100 @@ def end_suspended_listing(db: Session, admin: User, listing_id: int) -> Listing:
 
 
 def has_open_deal(db: Session, listing_id: int) -> bool:
-    return False
+    from app.models.inquiry import OPEN_DEAL_STATES, Deal
+
+    return (
+        db.execute(
+            select(Deal.id).where(
+                Deal.listing_id == listing_id, Deal.state.in_(OPEN_DEAL_STATES)
+            )
+        ).first()
+        is not None
+    )
 
 
 def freeze_listing_deals(
     db: Session, listing: Listing, *, actor_id: int | None, reason: str
 ) -> None:
-    return None
+    """Open deals do not change state while the listing is pending or suspended."""
+    from app.models.inquiry import OPEN_DEAL_STATES, Deal
+
+    deals = (
+        db.execute(
+            select(Deal).where(
+                Deal.listing_id == listing.id, Deal.state.in_(OPEN_DEAL_STATES)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    for deal in deals:
+        log_event(
+            db,
+            actor_id=actor_id,
+            action="deal.frozen",
+            entity_type="deal",
+            entity_id=deal.id,
+            details={"reason": reason},
+        )
 
 
 def handle_listing_ended(db: Session, listing: Listing, *, admin_id: int) -> None:
-    return None
+    """A suspended listing becomes rejected: open deals cancel, pending inquiries reject."""
+    from app.models.inquiry import (
+        DEAL_CANCELLED,
+        INQUIRY_APPROVED,
+        INQUIRY_PENDING,
+        INQUIRY_REJECTED,
+        INQUIRY_WITHDRAWN,
+        OPEN_DEAL_STATES,
+        Deal,
+        Inquiry,
+    )
+
+    deals = (
+        db.execute(
+            select(Deal).where(
+                Deal.listing_id == listing.id, Deal.state.in_(OPEN_DEAL_STATES)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    for deal in deals:
+        deal.state = DEAL_CANCELLED
+        deal.cancel_reason = "listing_rejected"
+        inquiry = db.get(Inquiry, deal.inquiry_id)
+        if inquiry is not None and inquiry.status == INQUIRY_APPROVED:
+            inquiry.status = INQUIRY_WITHDRAWN
+        log_event(
+            db,
+            actor_id=admin_id,
+            action="deal.cancelled",
+            entity_type="deal",
+            entity_id=deal.id,
+            details={"reason": "listing_rejected"},
+        )
+    pending = (
+        db.execute(
+            select(Inquiry).where(
+                Inquiry.listing_id == listing.id,
+                Inquiry.status == INQUIRY_PENDING,
+            )
+        )
+        .scalars()
+        .all()
+    )
+    for inquiry in pending:
+        inquiry.status = INQUIRY_REJECTED
+        log_event(
+            db,
+            actor_id=admin_id,
+            action="inquiry.rejected",
+            entity_type="inquiry",
+            entity_id=inquiry.id,
+            details={"reason": "listing_rejected"},
+        )
 
 
 # ---- Seller verification side effects ----

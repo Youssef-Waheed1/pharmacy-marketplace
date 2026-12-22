@@ -170,6 +170,12 @@ def handle_verification_revoked(
         listing_service.suspend_listings_for_revoked_seller(
             db, verification.user_id, admin_id=admin_id
         )
+    elif verification.kind == KIND_BUYER:
+        from app.services import inquiry as inquiry_service
+
+        inquiry_service.handle_buyer_verification_revoked(
+            db, verification.user_id, admin_id=admin_id
+        )
 
 
 def handle_verification_restored(
