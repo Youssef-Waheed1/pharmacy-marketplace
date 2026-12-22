@@ -21,7 +21,11 @@ export default function NotFound() {
             {ar.notFoundCta}
           </Link>
         </div>
-        <span className="brand-mark" style={{ marginTop: 18, background: "var(--olive)", color: "var(--bone)" }} aria-hidden="true">
+        <span
+          className="brand-mark"
+          style={{ marginTop: 18, background: "var(--olive)", color: "var(--bone)" }}
+          aria-hidden="true"
+        >
           <LogoMark />
         </span>
       </div>

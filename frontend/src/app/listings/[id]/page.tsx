@@ -3,13 +3,22 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeftIcon, LockIcon, LogoMark } from "@/components/Icons";
-import { ErrorState, Field, LoadingState, SkeletonBlock, StatusBadge } from "@/components/PageState";
+import { ArrowLeftIcon, CheckIcon, LockIcon, LogoMark } from "@/components/Icons";
+import {
+  ErrorState,
+  Field,
+  LoadingState,
+  PageHeader,
+  SkeletonBlock,
+  StatusBadge,
+} from "@/components/PageState";
 import { API_BASE, api, errorMessage } from "@/lib/api";
-import { formatDate, formatPrice } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import { ar } from "@/lib/strings";
 import type { InquiryBuyerView, ListingPublic, PhotoPublic } from "@/lib/types";
 import { useSession } from "@/lib/useSession";
+
+const NEXT_STEPS = [ar.inquiryNext1, ar.inquiryNext2, ar.inquiryNext3];
 
 export default function ListingDetailPage() {
   const params = useParams<{ id: string }>();
@@ -26,6 +35,7 @@ export default function ListingDetailPage() {
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
   const [inquiryError, setInquiryError] = useState<string | null>(null);
+  const [messageError, setMessageError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -62,12 +72,18 @@ export default function ListingDetailPage() {
 
   async function sendInquiry(event: React.FormEvent) {
     event.preventDefault();
+    const trimmed = message.trim();
+    if (trimmed.length < 5) {
+      setMessageError(ar.inquiryMessageHint);
+      return;
+    }
+    setMessageError(null);
     setSending(true);
     setInquiryError(null);
     try {
       const inquiry = await api<InquiryBuyerView>(`/listings/${listingId}/inquiries`, {
         method: "POST",
-        body: { message },
+        body: { message: trimmed },
       });
       router.push(`/inquiries/${inquiry.id}`);
     } catch (err) {
@@ -80,7 +96,8 @@ export default function ListingDetailPage() {
   if (loading) {
     return (
       <div className="page stack">
-        <div className="skeleton" style={{ height: 220, borderRadius: 18 }} />
+        <div className="skeleton" style={{ height: 48, maxWidth: 340 }} />
+        <div className="skeleton" style={{ height: 220 }} />
         <div className="card">
           <SkeletonBlock lines={4} />
         </div>
@@ -100,21 +117,21 @@ export default function ListingDetailPage() {
   }
 
   return (
-    <div className="page stack" style={{ gap: 18 }}>
-      <Link href="/listings" className="back-link">
-        <ArrowLeftIcon width={16} height={16} />
-        {ar.back}
-      </Link>
-
-      <div className="row" style={{ justifyContent: "space-between" }}>
-        <h1 style={{ margin: 0 }}>{ar.listingTitle}</h1>
-        <StatusBadge label={ar.verifiedBadge} accent />
-      </div>
+    <div className="page stack">
+      <PageHeader
+        title={`صيدلية للبيع في ${listing.area}`}
+        back={
+          <Link href="/listings" className="back-link">
+            <ArrowLeftIcon width={16} height={16} />
+            {ar.listings}
+          </Link>
+        }
+        actions={<StatusBadge label={ar.verifiedBadge} tone="verified" />}
+      />
 
       <div className="detail-layout">
-        {/* Main column */}
-        <div className="stack" style={{ gap: 18 }}>
-          <section className="card stack">
+        <div className="stack">
+          <section className="card stack-sm" aria-label={ar.listingTitle}>
             {photos.length > 0 ? (
               <div className="gallery">
                 {photos.map((photo) => (
@@ -122,7 +139,7 @@ export default function ListingDetailPage() {
                   <img
                     key={photo.id}
                     src={`${API_BASE}/photos/${photo.id}/file`}
-                    alt="صورة الصيدلية"
+                    alt={`صورة الصيدلية في ${listing.area}`}
                   />
                 ))}
               </div>
@@ -132,10 +149,12 @@ export default function ListingDetailPage() {
               </div>
             )}
 
-            <div className="facts-bar">
+            <div className="facts-bar" style={{ marginTop: "var(--s2)" }}>
               <div className="fact fact-price">
                 <span>{ar.priceLabel}</span>
-                <strong>{formatPrice(listing.price)}</strong>
+                <strong>
+                  <span className="ltr">{listing.price.toLocaleString("en-US")}</span> جنيه
+                </strong>
               </div>
               <div className="fact">
                 <span>{ar.areaLabel}</span>
@@ -152,29 +171,26 @@ export default function ListingDetailPage() {
             </div>
           </section>
 
-          <section className="card stack">
-            <span className="eyebrow">{ar.listingDescription}</span>
-            <p style={{ whiteSpace: "pre-wrap", margin: 0, fontSize: "1.02rem" }}>
-              {listing.summary}
-            </p>
+          <section className="card stack-sm">
+            <h2>{ar.aboutListing}</h2>
+            <p style={{ whiteSpace: "pre-wrap", margin: 0, fontSize: "1.02rem" }}>{listing.summary}</p>
           </section>
         </div>
 
-        {/* Side column */}
         <aside className="detail-aside">
-          <section className="card stack">
-            <h2 style={{ margin: 0, fontSize: "1.15rem" }}>{ar.sendInquiry}</h2>
+          <section className="card stack-sm">
+            <h2 style={{ margin: 0 }}>{ar.sendInquiry}</h2>
             {sessionLoading ? (
               <LoadingState />
             ) : !user ? (
-              <div className="stack" style={{ gap: 10 }}>
+              <>
                 <p className="muted small" style={{ margin: 0 }}>
                   {ar.loginToInquire}
                 </p>
                 <Link className="btn btn-primary btn-block" href={`/login?next=/listings/${listing.id}`}>
                   {ar.login}
                 </Link>
-              </div>
+              </>
             ) : user.is_blocked ? (
               <ErrorState message={ar.blockedAccount} />
             ) : isOwn ? (
@@ -182,24 +198,36 @@ export default function ListingDetailPage() {
                 {ar.inquireOwnListing}
               </p>
             ) : !buyerVerified ? (
-              <div className="stack" style={{ gap: 10 }}>
+              <>
                 <p className="muted small" style={{ margin: 0 }}>
                   {ar.notVerifiedBuyer}
                 </p>
                 <Link className="btn btn-primary btn-block" href="/verification">
                   {ar.goVerify}
                 </Link>
-              </div>
+              </>
             ) : (
-              <form onSubmit={sendInquiry}>
+              <form onSubmit={sendInquiry} noValidate>
                 {inquiryError && <ErrorState message={inquiryError} />}
-                <Field label={ar.inquiryMessage} hint={ar.inquiryHint}>
+                <Field
+                  label={ar.inquiryMessage}
+                  htmlFor="inquiry-message"
+                  hint={ar.inquiryMessageHint}
+                  error={messageError}
+                  required
+                >
                   <textarea
+                    id="inquiry-message"
                     required
                     minLength={5}
                     maxLength={500}
                     value={message}
-                    onChange={(e) => setMessage(e.target.value)}
+                    aria-invalid={messageError ? true : undefined}
+                    aria-describedby={messageError ? "inquiry-message-error" : undefined}
+                    onChange={(e) => {
+                      setMessage(e.target.value);
+                      if (messageError) setMessageError(null);
+                    }}
                     disabled={sending}
                   />
                 </Field>
@@ -210,13 +238,31 @@ export default function ListingDetailPage() {
             )}
           </section>
 
-          <div className="panel-note small">
-            <strong style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+          <div className="panel-note">
+            <strong style={{ display: "flex", alignItems: "center", gap: 6 }}>
               <LockIcon width={16} height={16} />
-              {ar.pharmacyName} — {ar.exactAddress}
+              {ar.contactLockedTitle}
             </strong>
             {ar.inquiryCardHint}
           </div>
+
+          <section className="card">
+            <h3>{ar.inquiryNextTitle}</h3>
+            <ol className="checklist" style={{ counterReset: "none" }}>
+              {NEXT_STEPS.map((step) => (
+                <li className="check-item" key={step}>
+                  <span
+                    className="check-icon"
+                    aria-hidden="true"
+                    style={{ background: "var(--surface-2)", color: "var(--olive)" }}
+                  >
+                    <CheckIcon />
+                  </span>
+                  <span>{step}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
         </aside>
       </div>
     </div>

@@ -9,6 +9,8 @@ import { api, errorMessage, setToken } from "@/lib/api";
 import { ar } from "@/lib/strings";
 import type { TokenResponse, UserPublic } from "@/lib/types";
 
+const POINTS = [ar.homeHow1, ar.homeHow2, ar.homeTrust1];
+
 export default function RegisterPage() {
   const router = useRouter();
   const [form, setForm] = useState({
@@ -63,71 +65,102 @@ export default function RegisterPage() {
     <div className="page">
       <div className="auth">
         <aside className="auth-aside">
-          <span className="hero-pill" style={{ alignSelf: "flex-start" }}>
-            <span className="pulse-dot" aria-hidden="true" />
-            {ar.brandTagline}
-          </span>
+          <p className="hero-eyebrow">{ar.brandTagline}</p>
           <h2>{ar.registerAsideTitle}</h2>
           <p>{ar.registerAsideText}</p>
           <ul>
-            <li>
-              <CheckIcon />
-              {ar.homeHow1}
-            </li>
-            <li>
-              <CheckIcon />
-              {ar.homeHow2}
-            </li>
-            <li>
-              <CheckIcon />
-              {ar.homeTrust1}
-            </li>
+            {POINTS.map((point) => (
+              <li key={point}>
+                <CheckIcon />
+                <span>{point}</span>
+              </li>
+            ))}
           </ul>
         </aside>
         <div className="auth-main">
           <h1>{ar.registerTitle}</h1>
           {error && <ErrorState message={error} />}
           <form onSubmit={submit}>
-            <Field label={ar.displayName}>
-              <input required value={form.display_name} onChange={update("display_name")} disabled={busy} />
-            </Field>
-            <Field label={ar.email}>
-              <input type="email" required value={form.email} onChange={update("email")} disabled={busy} />
-            </Field>
-            <Field label={ar.password} hint="8 أحرف على الأقل">
-              <input
-                type="password"
-                required
-                minLength={8}
-                maxLength={72}
-                autoComplete="new-password"
-                value={form.password}
-                onChange={update("password")}
-                disabled={busy}
-              />
-            </Field>
-            <Field label={ar.city}>
-              <input required value={form.city} onChange={update("city")} disabled={busy} />
-            </Field>
-            <Field label={ar.experienceYears}>
-              <input
-                type="number"
-                min={0}
-                max={70}
-                required
-                value={form.experience_years}
-                onChange={update("experience_years")}
-                disabled={busy}
-              />
-            </Field>
-            <Field label={ar.phoneOptional}>
-              <input type="tel" value={form.phone} onChange={update("phone")} disabled={busy} />
-            </Field>
+            <div className="form-grid">
+              <Field label={ar.displayName} htmlFor="reg-name" required>
+                <input
+                  id="reg-name"
+                  autoComplete="name"
+                  required
+                  value={form.display_name}
+                  onChange={update("display_name")}
+                  disabled={busy}
+                />
+              </Field>
+              <Field label={ar.email} htmlFor="reg-email" required>
+                <input
+                  id="reg-email"
+                  type="email"
+                  autoComplete="email"
+                  dir="ltr"
+                  className="input-ltr"
+                  required
+                  value={form.email}
+                  onChange={update("email")}
+                  disabled={busy}
+                />
+              </Field>
+              <Field label={ar.password} htmlFor="reg-password" hint="8 أحرف على الأقل" required>
+                <input
+                  id="reg-password"
+                  type="password"
+                  required
+                  minLength={8}
+                  maxLength={72}
+                  autoComplete="new-password"
+                  value={form.password}
+                  onChange={update("password")}
+                  disabled={busy}
+                />
+              </Field>
+              <Field label={ar.city} htmlFor="reg-city" required>
+                <input
+                  id="reg-city"
+                  autoComplete="address-level2"
+                  required
+                  value={form.city}
+                  onChange={update("city")}
+                  disabled={busy}
+                />
+              </Field>
+              <Field label={ar.experienceYears} htmlFor="reg-exp" hint={ar.sizeHint.replace("بالمتر المربع.", "عدد سنوات العمل كصيدلي.")} required>
+                <input
+                  id="reg-exp"
+                  type="number"
+                  min={0}
+                  max={70}
+                  inputMode="numeric"
+                  className="input-ltr"
+                  required
+                  value={form.experience_years}
+                  onChange={update("experience_years")}
+                  disabled={busy}
+                />
+              </Field>
+              <Field label={ar.phone} htmlFor="reg-phone" optional>
+                <input
+                  id="reg-phone"
+                  type="tel"
+                  autoComplete="tel"
+                  inputMode="tel"
+                  dir="ltr"
+                  className="input-ltr"
+                  value={form.phone}
+                  onChange={update("phone")}
+                  disabled={busy}
+                />
+              </Field>
+            </div>
             <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
               {busy ? ar.loading : ar.register}
             </button>
           </form>
-          <p className="small" style={{ marginTop: 14, marginBottom: 0 }}>
+          <p className="auth-switch">
             <Link href="/login">{ar.haveAccount}</Link>
           </p>
         </div>

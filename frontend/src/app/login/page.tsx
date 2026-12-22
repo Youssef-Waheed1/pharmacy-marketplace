@@ -9,6 +9,8 @@ import { api, errorMessage, setToken } from "@/lib/api";
 import { ar } from "@/lib/strings";
 import type { TokenResponse } from "@/lib/types";
 
+const POINTS = [ar.heroPoint1, ar.heroPoint2, ar.heroPoint3];
+
 export default function LoginPage() {
   const router = useRouter();
   const [next, setNext] = useState("/");
@@ -45,43 +47,38 @@ export default function LoginPage() {
     <div className="page">
       <div className="auth">
         <aside className="auth-aside">
-          <span className="hero-pill" style={{ alignSelf: "flex-start" }}>
-            <span className="pulse-dot" aria-hidden="true" />
-            {ar.brandTagline}
-          </span>
+          <p className="hero-eyebrow">{ar.brandTagline}</p>
           <h2>{ar.loginAsideTitle}</h2>
           <p>{ar.loginAsideText}</p>
           <ul>
-            <li>
-              <CheckIcon />
-              {ar.heroPoint1}
-            </li>
-            <li>
-              <CheckIcon />
-              {ar.heroPoint2}
-            </li>
-            <li>
-              <CheckIcon />
-              {ar.heroPoint3}
-            </li>
+            {POINTS.map((point) => (
+              <li key={point}>
+                <CheckIcon />
+                <span>{point}</span>
+              </li>
+            ))}
           </ul>
         </aside>
         <div className="auth-main">
           <h1>{ar.loginTitle}</h1>
           {error && <ErrorState message={error} />}
-          <form onSubmit={submit}>
-            <Field label={ar.email}>
+          <form onSubmit={submit} noValidate={false}>
+            <Field label={ar.email} htmlFor="login-email" required>
               <input
+                id="login-email"
                 type="email"
                 autoComplete="email"
                 required
+                dir="ltr"
+                className="input-ltr"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 disabled={busy}
               />
             </Field>
-            <Field label={ar.password}>
+            <Field label={ar.password} htmlFor="login-password" required>
               <input
+                id="login-password"
                 type="password"
                 autoComplete="current-password"
                 required
@@ -94,7 +91,7 @@ export default function LoginPage() {
               {busy ? ar.loading : ar.login}
             </button>
           </form>
-          <p className="small" style={{ marginTop: 14, marginBottom: 0 }}>
+          <p className="auth-switch">
             <Link href="/register">{ar.noAccount}</Link>
           </p>
         </div>

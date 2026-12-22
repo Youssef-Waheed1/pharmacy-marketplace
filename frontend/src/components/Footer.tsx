@@ -14,7 +14,9 @@ export default function Footer() {
               </span>
               {ar.appName}
             </div>
-            <p className="small">{ar.appDescription}</p>
+            <p className="small" style={{ margin: 0 }}>
+              {ar.appDescription}
+            </p>
           </div>
 
           <div className="footer-col">
@@ -37,7 +39,7 @@ export default function Footer() {
 
           <div className="footer-col">
             <h3>{ar.footerProtectTitle}</h3>
-            <ul className="footer-points">
+            <ul className="footer-links">
               <li>{ar.homeTrust1}</li>
               <li>{ar.homeTrust2}</li>
               <li>{ar.homeTrust3}</li>

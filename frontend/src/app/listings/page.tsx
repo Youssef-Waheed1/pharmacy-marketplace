@@ -4,7 +4,14 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { SearchIcon } from "@/components/Icons";
 import ListingCard from "@/components/ListingCard";
-import { EmptyState, ErrorState, Field, LoadingState, SkeletonCards } from "@/components/PageState";
+import {
+  EmptyState,
+  ErrorState,
+  Field,
+  LoadingState,
+  PageHeader,
+  SkeletonCards,
+} from "@/components/PageState";
 import { api, errorMessage } from "@/lib/api";
 import { ar } from "@/lib/strings";
 import type { ListingListResponse } from "@/lib/types";
@@ -73,76 +80,85 @@ function ListingsInner() {
     void load(nextPage, { area, minPrice, maxPrice });
   }
 
+  const hasFilters = area.trim() !== "" || minPrice !== "" || maxPrice !== "";
   const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
 
   return (
-    <div className="page stack" style={{ gap: 22 }}>
-      <div>
-        <span className="eyebrow">{ar.listings}</span>
-        <h1>{ar.listingsTitle}</h1>
-        <p className="lead" style={{ margin: 0 }}>
-          {ar.listingsHeaderSubtitle}
-        </p>
-      </div>
+    <div className="page stack">
+      <PageHeader title={ar.listingsTitle} subtitle={ar.listingsHeaderSubtitle} />
 
-      <form className="card" onSubmit={search}>
-        <div
-          className="grid"
-          style={{ gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12 }}
-        >
-          <Field label={ar.searchArea}>
+      <form className="card" onSubmit={search} aria-label={ar.filterTitle}>
+        <div className="filter-bar">
+          <Field label={ar.searchArea} htmlFor="filter-area" required>
             <input
+              id="filter-area"
               value={area}
               onChange={(e) => setArea(e.target.value)}
               disabled={loading}
               placeholder={ar.heroSearchPlaceholder}
             />
           </Field>
-          <Field label={ar.minPrice}>
+          <Field label={ar.minPrice} htmlFor="filter-min">
             <input
+              id="filter-min"
               type="number"
               min={0}
+              inputMode="numeric"
+              className="input-ltr"
               value={minPrice}
               onChange={(e) => setMinPrice(e.target.value)}
               disabled={loading}
             />
           </Field>
-          <Field label={ar.maxPrice}>
+          <Field label={ar.maxPrice} htmlFor="filter-max">
             <input
+              id="filter-max"
               type="number"
               min={0}
+              inputMode="numeric"
+              className="input-ltr"
               value={maxPrice}
               onChange={(e) => setMaxPrice(e.target.value)}
               disabled={loading}
             />
           </Field>
-        </div>
-        <div className="row" style={{ marginTop: 4 }}>
-          <button type="submit" className="btn btn-primary" disabled={loading}>
-            <SearchIcon width={18} height={18} />
-            {ar.search}
-          </button>
-          <button type="button" className="btn" onClick={clearFilters} disabled={loading}>
-            {ar.clearFilters}
-          </button>
+          <div className="form-actions" style={{ marginTop: 0 }}>
+            <button type="submit" className="btn btn-primary" disabled={loading}>
+              <SearchIcon />
+              {ar.search}
+            </button>
+            {hasFilters && (
+              <button type="button" className="btn btn-ghost" onClick={clearFilters} disabled={loading}>
+                {ar.clearFilters}
+              </button>
+            )}
+          </div>
         </div>
       </form>
 
-      {loading && <SkeletonCards count={6} />}
+      {loading && (
+        <>
+          <LoadingState text={ar.loadingListings} />
+          <SkeletonCards count={6} />
+        </>
+      )}
       {error && <ErrorState message={error} onRetry={() => load(page, { area, minPrice, maxPrice })} />}
       {!loading && !error && data && (
         <>
-          <div className="row" style={{ justifyContent: "space-between" }}>
-            <strong style={{ color: "var(--olive)" }}>
-              {ar.totalResults}: <span>{data.total}</span>
-            </strong>
-          </div>
+          <p className="listing-count" style={{ margin: 0 }} role="status">
+            {ar.totalResults}: <strong>{data.total}</strong>
+          </p>
 
           {data.items.length === 0 ? (
-            <EmptyState icon="🔍" title={ar.listingsTitle}>
-              <button type="button" className="btn btn-sm" onClick={clearFilters}>
-                {ar.clearFilters}
-              </button>
+            <EmptyState
+              title={hasFilters ? ar.noResultsTitle : ar.noListingsTitle}
+              text={hasFilters ? ar.noResultsText : ar.featuredEmpty}
+            >
+              {hasFilters && (
+                <button type="button" className="btn btn-sm" onClick={clearFilters}>
+                  {ar.clearFilters}
+                </button>
+              )}
             </EmptyState>
           ) : (
             <div className="grid">
@@ -152,27 +168,29 @@ function ListingsInner() {
             </div>
           )}
 
-          <div className="row" style={{ justifyContent: "space-between", marginTop: 4 }}>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => goTo(page - 1)}
-              disabled={page <= 1}
-            >
-              {ar.prevPage}
-            </button>
-            <span className="muted small">
-              {ar.page} {page} / {totalPages}
-            </span>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => goTo(page + 1)}
-              disabled={page >= totalPages}
-            >
-              {ar.nextPage}
-            </button>
-          </div>
+          {totalPages > 1 && (
+            <div className="row-between">
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => goTo(page - 1)}
+                disabled={page <= 1}
+              >
+                {ar.prevPage}
+              </button>
+              <span className="muted small" aria-live="polite">
+                {ar.page} {page} / {totalPages}
+              </span>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => goTo(page + 1)}
+                disabled={page >= totalPages}
+              >
+                {ar.nextPage}
+              </button>
+            </div>
+          )}
         </>
       )}
     </div>
