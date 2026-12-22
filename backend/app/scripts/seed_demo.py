@@ -83,14 +83,34 @@ def _verified(db, user: User, kind: str, admin: User) -> None:
     )
 
 
+def _pending_demo(db, storage) -> None:
+    """Add one user with a pending seller verification so Admin review has data."""
+    if db.execute(select(User.id).where(User.email == "newuser@demo.example")).first():
+        return
+    new_user = _user(db, "newuser@demo.example", "سارة الجديدة", "Cairo", 2, "01000000004")
+    db.flush()
+    path = storage.save(f"verifications/{new_user.id}", FAKE_PDF, ".pdf")
+    db.add(
+        Verification(
+            user_id=new_user.id,
+            kind="seller",
+            status="pending",
+            storage_path=path,
+            content_type="application/pdf",
+            size_bytes=len(FAKE_PDF),
+        )
+    )
+    db.commit()
+
+
 def seed() -> None:
     session_factory = get_session_factory()
     with session_factory() as db:
+        storage = get_storage()
         if db.execute(select(User.id).where(User.email == "admin@demo.example")).first():
+            _pending_demo(db, storage)
             print("Demo data already exists. Nothing to do.")
             return
-
-        storage = get_storage()
 
         admin = _user(db, "admin@demo.example", "إدارة الموقع", "Cairo", 0, "01000000000", ROLE_ADMIN)
         seller = _user(db, "seller@demo.example", "أحمد البائع", "Cairo", 8, "01000000001")
@@ -219,6 +239,7 @@ def seed() -> None:
             )
         )
 
+        _pending_demo(db, storage)
         db.commit()
 
     print("Demo data created (fake data only).")
