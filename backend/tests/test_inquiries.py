@@ -271,6 +271,28 @@ def test_seller_sees_only_non_identifying_buyer_info(client: TestClient) -> None
     assert admin_view.json()[0]["buyer_email"] == buyer["email"]
 
 
+def test_seller_sees_buyer_name_and_contact_only_after_approval(
+    client: TestClient,
+) -> None:
+    market = setup_market(client)
+    approved = approve_inquiry(
+        client, market["seller_token"], market["buyer_token"], market["listing"]["id"]
+    )
+
+    view = client.get(
+        f"/listings/{market['listing']['id']}/inquiries",
+        headers=auth(market["seller_token"]),
+    )
+
+    assert view.status_code == 200
+    item = view.json()[0]
+    assert item["id"] == approved["inquiry_id"]
+    assert item["status"] == "approved"
+    assert item["buyer_name"] == market["buyer"]["display_name"]
+    assert item["buyer_email"] == market["buyer"]["email"]
+    assert item["buyer_phone"] == market["buyer"]["phone"]
+
+
 def test_listing_public_response_has_no_inquiry_count_and_buyer_sees_only_own(
     client: TestClient,
 ) -> None:

@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.db.session import get_db
-from app.models.inquiry import Inquiry
+from app.models.inquiry import INQUIRY_APPROVED, Inquiry
 from app.models.listing import Listing
 from app.models.user import User
 from app.models.verification import KIND_BUYER
@@ -91,16 +91,26 @@ def listing_inquiries(
         }
         if is_other_admin:
             views.append(
-                AdminInquiryView(
+                {
                     **base,
-                    buyer_id=buyer.id,
-                    buyer_email=buyer.email,
-                    buyer_name=buyer.display_name,
-                    buyer_phone=buyer.phone,
-                )
+                    "buyer_id": buyer.id,
+                    "buyer_email": buyer.email,
+                    "buyer_name": buyer.display_name,
+                    "buyer_phone": buyer.phone,
+                }
+            )
+        elif inquiry.status == INQUIRY_APPROVED:
+            # The seller sees the buyer's name and contact only after approving the inquiry.
+            views.append(
+                {
+                    **base,
+                    "buyer_name": buyer.display_name,
+                    "buyer_email": buyer.email,
+                    "buyer_phone": buyer.phone,
+                }
             )
         else:
-            views.append(SellerInquiryView(**base))
+            views.append(base)
     return views
 
 
