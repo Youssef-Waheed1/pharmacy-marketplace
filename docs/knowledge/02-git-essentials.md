@@ -83,5 +83,15 @@ git push
 ```
 
 Keep history clean. It shows professionalism.
+
+## From our code: One Commit per Step (Phase 1)
+
+We committed once per Phase 1 step: `git add <files of the step>` then `git commit -m "Phase 1 step N: short description"`. Each commit message says what changed and why in one line. `git log --oneline` shows the build story: skeleton → auth → verification → listings → files → workflow → buyer proof → inquiries → reveal → viewings → deals → end-to-end.
+
+**Interview questions**
+1. Why commit small steps instead of one big commit?
+   - Answer: a small commit is easy to review and easy to undo. If one rule breaks, `git log` finds the change fast.
+2. What should a commit message contain?
+   - Answer: a short action and the reason: "Phase 1 step 9: reveal endpoint, audit log, reveal tests".
 ```
 

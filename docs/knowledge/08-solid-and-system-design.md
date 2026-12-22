@@ -44,6 +44,26 @@ Even if we start small, we avoid designs that are impossible to grow (e.g. putti
 
 ---
 
+## From our code: Service Layer and Hooks (Phase 1, steps 10-11)
+
+**Files:** `backend/app/services/`, `backend/app/api/routes/`
+
+- Routes do three small things: read the request, call one service function, return the result. They do not hold business rules.
+- Services own the rules and the transaction: check permission, change state, write an audit row, commit.
+- Side effects live in named hook functions so later models can plug in without editing old logic:
+  - `listing.mark_listing_edited` → returns verified to pending and logs `deal.frozen` for open deals.
+  - `listing.handle_listing_ended` → cancels open deals and rejects pending inquiries.
+  - `verification.handle_verification_revoked` → calls the listing or inquiry service for the right kind.
+- `reveal.py` is the only place that reads `ListingPrivate` for a buyer.
+
+**Interview questions**
+1. Why keep business rules out of route functions?
+   - Answer: the same rule is used by HTTP routes, future AI tools and tests. One service function keeps them all aligned.
+2. What is the trade-off of hooks with local imports?
+   - Answer: it avoids circular imports and keeps the model simple, but the call chain is less visible. Tests for each hook make the links clear.
+3. How do we make sure a new endpoint cannot skip the contact rule?
+   - Answer: only one service function returns contact data to a buyer, and no other route reads `ListingPrivate` for buyers.
+
 ## Common Questions
 
 1. What is the difference between a monolith and microservices? (We are building a small monolith — this is correct at the beginning)

@@ -10,6 +10,7 @@ from app.models.user import User
 from app.models.verification import Verification
 from app.schemas.listing import ListingManage, ListingRejectRequest
 from app.schemas.listing_file import DocumentPublic, FileReviewRequest, PhotoPublic
+from app.schemas.audit import AuditLogListResponse, AuditLogPublic
 from app.schemas.inquiry import InquiryDecisionResponse
 from pydantic import BaseModel
 from app.schemas.verification import VerificationAdminPublic, VerificationReviewRequest
@@ -287,3 +288,46 @@ def admin_unblock_user(
 ) -> UserBlockResponse:
     user = inquiry_service.unblock_user(db, admin, user_id)
     return UserBlockResponse(id=user.id, is_blocked=user.is_blocked)
+
+
+# ---- Audit log ----
+
+
+@router.get("/audit-logs", response_model=AuditLogListResponse)
+def admin_list_audit_logs(
+    action: str | None = Query(default=None, max_length=64),
+    entity_type: str | None = Query(default=None, max_length=40),
+    page: int = Query(default=1, ge=1),
+    size: int = Query(default=20, ge=1, le=100),
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> AuditLogListResponse:
+    from sqlalchemy import func
+
+    from app.models.audit import AuditLog
+
+    conditions = []
+    if action:
+        conditions.append(AuditLog.action == action)
+    if entity_type:
+        conditions.append(AuditLog.entity_type == entity_type)
+    total = db.execute(
+        select(func.count()).select_from(AuditLog).where(*conditions)
+    ).scalar_one()
+    rows = (
+        db.execute(
+            select(AuditLog)
+            .where(*conditions)
+            .order_by(AuditLog.id.desc())
+            .offset((page - 1) * size)
+            .limit(size)
+        )
+        .scalars()
+        .all()
+    )
+    return AuditLogListResponse(
+        items=[AuditLogPublic.model_validate(row) for row in rows],
+        total=int(total),
+        page=page,
+        size=size,
+    )
