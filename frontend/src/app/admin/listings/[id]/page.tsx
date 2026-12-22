@@ -15,7 +15,7 @@ import {
   StatusBadge,
 } from "@/components/PageState";
 import { toast } from "@/components/Toast";
-import { api, downloadBlob, errorMessage, openBlob } from "@/lib/api";
+import { ApiError, api, downloadBlob, errorMessage, openBlob } from "@/lib/api";
 import { formatBytes, formatDate, formatPrice } from "@/lib/format";
 import {
   docTypeLabels,
@@ -68,12 +68,15 @@ export default function AdminListingReviewPage() {
     setLoading(true);
     setError(null);
     try {
-      const [item, docList, photoList, inquiryList] = await Promise.all([
-        api<ListingManage>(`/listings/${listingId}`),
+      const [allListings, docList, photoList, inquiryList] = await Promise.all([
+        // /admin/listings returns the private fields needed for review; /listings/{id} is public only.
+        api<ListingManage[]>("/admin/listings"),
         api<DocumentPublic[]>(`/admin/listings/${listingId}/documents`),
         api<PhotoPublic[]>(`/admin/listings/${listingId}/photos`),
         api<AdminInquiryView[]>(`/listings/${listingId}/inquiries`),
       ]);
+      const item = allListings.find((entry) => entry.id === listingId) ?? null;
+      if (!item) throw new ApiError(404, "NOT_FOUND", ar.notFoundText);
       setListing(item);
       setDocuments(docList);
       setPhotos(photoList);

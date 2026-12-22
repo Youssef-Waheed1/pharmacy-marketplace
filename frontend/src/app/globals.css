@@ -251,7 +251,6 @@ img {
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--s4);
-  animation: pageIn 0.25s ease both;
 }
 
 .page-head h1 {
@@ -275,6 +274,12 @@ img {
   display: flex;
   flex-direction: column;
   gap: var(--s5);
+}
+
+.stack > *,
+.page > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .stack-sm {
@@ -1222,19 +1227,20 @@ tr:last-child td {
 .stepper-item {
   position: relative;
   display: flex;
+  flex-direction: column;
   align-items: flex-start;
   gap: 8px;
   flex: 1 1 0;
-  min-width: 120px;
-  padding-inline-end: var(--s3);
+  min-width: 110px;
+  padding-inline-end: var(--s4);
 }
 
 .stepper-item::after {
   content: "";
   position: absolute;
   top: 13px;
-  inset-inline-start: 34px;
-  inset-inline-end: 8px;
+  inset-inline-start: 36px;
+  inset-inline-end: 0;
   height: 2px;
   background: var(--border-strong);
 }
@@ -1329,6 +1335,9 @@ tr:last-child td {
 
 .stepper-vertical .stepper-item {
   flex: none;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
   min-width: 0;
   padding-bottom: var(--s2);
   padding-inline-end: 0;
@@ -2301,6 +2310,9 @@ tr:last-child td {
 
   .stepper:not(.stepper-vertical) .stepper-item {
     flex: none;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 10px;
     width: 100%;
     padding-inline-end: 0;
   }
