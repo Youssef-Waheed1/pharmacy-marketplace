@@ -104,5 +104,32 @@ In our project the most important is One-to-Many.
    - Answer: the Admin reviewed the old text and photos. New text has not been reviewed, so it must not stay public.
 3. How does the application stop a verified listing with an open deal from being withdrawn?
    - Answer: the withdraw service checks for an open deal and returns 409. The rule lives in the service, not in the route or the frontend.
+
+---
+
+## 8. From our code: Partial Unique Indexes (Phase 1, steps 10-11)
+
+**Files:** `backend/app/models/inquiry.py`, `backend/app/services/deal.py`, tests in `backend/tests/test_deals.py`
+
+We need two "only one" rules that apply to some rows only:
+
+- One active inquiry per buyer per listing: `UNIQUE (listing_id, buyer_id) WHERE status IN ('pending', 'approved', 'blocked')`.
+- One agreed deal per listing: `UNIQUE (listing_id) WHERE state IN ('agreed', 'license_transfer', 'closed')`.
+
+In SQLAlchemy we declare them with `Index(..., unique=True, postgresql_where=text(...))`. The database enforces the rule, so two parallel requests cannot break it. The service still checks first and returns a clean 409 error.
+
+Deal rules in `deal.py`:
+- `NEXT_STATE` maps each state to the next one only. A skip returns 409 `INVALID_TRANSITION`.
+- Moving to `agreed` cancels other open deals on the listing and withdraws their inquiries. Those buyers can send a new inquiry.
+- Moving to `closed` changes the listing to `sold` and rejects pending inquiries.
+- Transitions need the listing to be `verified`. A suspended or pending listing returns 409 `LISTING_FROZEN`.
+
+**Interview questions**
+1. Why use a partial unique index instead of only a `SELECT` check in code?
+   - Answer: two requests can pass the `SELECT` at the same moment. The index makes the second write fail at the database level.
+2. Why does cancelling a deal set its inquiry to `withdrawn`?
+   - Answer: `withdrawn` is not in the active-inquiry index. It frees the buyer to send a new inquiry while keeping the old one in history.
+3. What is the difference between `agreed` and `closed`?
+   - Answer: `agreed` means the price and terms are accepted. `closed` means the license transfer is done; only then the listing becomes `sold`.
 ```
 
