@@ -2,12 +2,7 @@
 
 import { useState } from "react";
 import type { ChangeEvent } from "react";
-import {
-  ErrorState,
-  LoadingState,
-  Notice,
-  StatusBadge,
-} from "@/components/PageState";
+import { ErrorState, Field, LoadingState, Notice, PageHeader, StatusBadge } from "@/components/PageState";
 import { api, errorMessage } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { verificationStatusLabels } from "@/lib/labels";
@@ -19,6 +14,12 @@ const KINDS: Array<{ kind: VerificationKind; title: string }> = [
   { kind: "seller", title: ar.sellerProofTitle },
   { kind: "buyer", title: ar.buyerProofTitle },
 ];
+
+function statusTone(status: VerificationPublic["status"]) {
+  if (status === "verified") return "verified" as const;
+  if (status === "pending") return "warn" as const;
+  return "danger" as const;
+}
 
 function VerificationCard({
   kind,
@@ -36,8 +37,8 @@ function VerificationCard({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const canUpload =
-    !current || current.status === "rejected" || current.status === "revoked";
+  const canUpload = !current || current.status === "rejected" || current.status === "revoked";
+  const inputId = `proof-${kind}`;
 
   async function submit() {
     if (!file) {
@@ -70,76 +71,85 @@ function VerificationCard({
 
   function onFileChange(event: ChangeEvent<HTMLInputElement>) {
     setFile(event.target.files?.[0] ?? null);
+    if (error) setError(null);
   }
 
+  let stateNote = "";
+  if (current?.status === "pending") stateNote = ar.verificationPendingNote;
+  else if (current?.status === "verified") stateNote = ar.verificationDoneNote;
+  else if (current?.status === "rejected") stateNote = ar.verificationRejectedNote;
+  else if (current?.status === "revoked") stateNote = ar.verificationRevokedNote;
+
   return (
-    <section className="card stack">
-      <div className="row" style={{ justifyContent: "space-between" }}>
+    <section className="card stack-sm">
+      <div className="card-head">
         <h2>{title}</h2>
         {current ? (
-          <StatusBadge
-            label={verificationStatusLabels[current.status]}
-            accent={current.status === "verified"}
-          />
+          <StatusBadge label={verificationStatusLabels[current.status]} tone={statusTone(current.status)} />
         ) : (
           <StatusBadge label={ar.verificationNotSent} />
         )}
       </div>
 
       {current && (
-        <dl className="kv">
-          <dt>الحالة</dt>
-          <dd>{verificationStatusLabels[current.status]}</dd>
-          <dt>آخر تحديث</dt>
-          <dd>{formatDate(current.updated_at)}</dd>
-          {current.reviewed_at && (
-            <>
-              <dt>تاريخ المراجعة</dt>
-              <dd>{formatDate(current.reviewed_at)}</dd>
-            </>
+        <>
+          <dl className="kv">
+            <dt>{ar.verificationUpdated}</dt>
+            <dd>{formatDate(current.updated_at)}</dd>
+            {current.reviewed_at && (
+              <>
+                <dt>{ar.verificationReviewed}</dt>
+                <dd>{formatDate(current.reviewed_at)}</dd>
+              </>
+            )}
+            {current.note && (
+              <>
+                <dt>{ar.proofReviewNote}</dt>
+                <dd>{current.note}</dd>
+              </>
+            )}
+          </dl>
+          {stateNote && (
+            <p className={current.status === "rejected" || current.status === "revoked" ? "panel-note panel-note-danger" : "panel-note"} style={{ margin: 0 }}>
+              {stateNote}
+            </p>
           )}
-          {current.note && (
-            <>
-              <dt>{ar.verificationNote}</dt>
-              <dd>{current.note}</dd>
-            </>
-          )}
-        </dl>
+        </>
       )}
 
       {notice && <Notice>{notice}</Notice>}
       {error && <ErrorState message={error} />}
 
-      {canUpload ? (
-        <div className="stack">
-          <div className="field">
-            <label htmlFor={`proof-${kind}`}>{ar.chooseFile}</label>
+      {canUpload && (
+        <form
+          className="stack-sm"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit();
+          }}
+        >
+          <Field
+            label={ar.chooseFile}
+            htmlFor={inputId}
+            hint={file ? `${file.name} — ${(file.size / 1024).toFixed(1)} كيلوبايت` : ar.proofFileHint}
+            error={error && !file ? error : null}
+            required
+          >
             <input
-              id={`proof-${kind}`}
+              id={inputId}
               type="file"
               accept="application/pdf,image/jpeg,image/png"
               onChange={onFileChange}
               disabled={busy}
+              aria-invalid={error && !file ? true : undefined}
             />
-            <span className="muted small">
-              {file ? `${file.name} — ${(file.size / 1024).toFixed(1)} كيلوبايت` : ar.proofFileHint}
-            </span>
+          </Field>
+          <div>
+            <button type="submit" className="btn btn-primary" disabled={busy}>
+              {busy ? ar.loading : ar.uploadProof}
+            </button>
           </div>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={submit}
-            disabled={busy}
-          >
-            {busy ? ar.loading : ar.uploadProof}
-          </button>
-        </div>
-      ) : (
-        <p className="muted small">
-          {current?.status === "pending"
-            ? "انتظر مراجعة الإدارة. يمكنك الرفع مرة أخرى بعد الرفض أو الإلغاء."
-            : "حسابك موثق. لا تحتاج إلى رفع ملف جديد."}
-        </p>
+        </form>
       )}
     </section>
   );
@@ -166,17 +176,19 @@ export default function VerificationPage() {
 
   return (
     <div className="page stack">
-      <h1>{ar.verificationTitle}</h1>
-      <p className="muted">{ar.verificationSubtitle}</p>
-      {KINDS.map(({ kind, title }) => (
-        <VerificationCard
-          key={kind}
-          kind={kind}
-          title={title}
-          current={verifications.find((item) => item.kind === kind) ?? null}
-          onUploaded={refresh}
-        />
-      ))}
+      <PageHeader title={ar.verificationTitle} subtitle={ar.verificationLead} />
+      <div className="panel-note">{ar.verificationSubtitle}</div>
+      <div className="grid-2">
+        {KINDS.map(({ kind, title }) => (
+          <VerificationCard
+            key={kind}
+            kind={kind}
+            title={title}
+            current={verifications.find((item) => item.kind === kind) ?? null}
+            onUploaded={refresh}
+          />
+        ))}
+      </div>
     </div>
   );
 }
