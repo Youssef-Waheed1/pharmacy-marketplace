@@ -1,13 +1,24 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ErrorState, Field, LoadingState, StatusBadge } from "@/components/PageState";
+import AdminNav from "@/components/AdminNav";
+import { EmptyState, ErrorState, Field, LoadingState, PageHeader, StatusBadge } from "@/components/PageState";
 import { api, errorMessage } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { cancelReasonLabels, dealStateLabels } from "@/lib/labels";
 import { ar } from "@/lib/strings";
 import type { AdminDealListResponse, DealState } from "@/lib/types";
 import { useSession } from "@/lib/useSession";
+
+const STATES: DealState[] = [
+  "interest",
+  "viewing",
+  "negotiation",
+  "agreed",
+  "license_transfer",
+  "closed",
+  "cancelled",
+];
 
 export default function AdminDealsPage() {
   const { loading: sessionLoading, user, isAdmin } = useSession({ requireAuth: true, adminOnly: true });
@@ -34,7 +45,7 @@ export default function AdminDealsPage() {
     if (!sessionLoading && user && isAdmin) void load();
   }, [sessionLoading, user, isAdmin, load]);
 
-  if (sessionLoading || (user && loading)) {
+  if (sessionLoading || (user && loading && !data)) {
     return (
       <div className="page">
         <LoadingState />
@@ -44,34 +55,35 @@ export default function AdminDealsPage() {
   if (!user) return <div className="page"><ErrorState message={ar.loginRequired} /></div>;
   if (!isAdmin) return <div className="page"><ErrorState message={ar.forbiddenMessage} /></div>;
 
-  const states: DealState[] = [
-    "interest",
-    "viewing",
-    "negotiation",
-    "agreed",
-    "license_transfer",
-    "closed",
-    "cancelled",
-  ];
-
   return (
     <div className="page stack">
-      <h1>{ar.adminDeals}</h1>
+      <PageHeader title={ar.adminDeals} subtitle={ar.adminDealsLead} />
+      <AdminNav />
+
       <div className="card">
-        <Field label={ar.dealStateLabel}>
-          <select value={stateFilter} onChange={(e) => setStateFilter(e.target.value)}>
-            <option value="">الكل</option>
-            {states.map((state) => (
-              <option key={state} value={state}>
-                {dealStateLabels[state]}
-              </option>
-            ))}
-          </select>
-        </Field>
+        <div className="filter-bar">
+          <Field label={ar.dealStateLabel} htmlFor="deal-state">
+            <select
+              id="deal-state"
+              value={stateFilter}
+              onChange={(e) => setStateFilter(e.target.value)}
+              disabled={loading}
+            >
+              <option value="">{ar.allOption}</option>
+              {STATES.map((state) => (
+                <option key={state} value={state}>
+                  {dealStateLabels[state]}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
       </div>
+
       {error && <ErrorState message={error} onRetry={load} />}
-      {data && data.items.length === 0 && <p className="muted">{ar.empty}</p>}
-      {data && data.items.length > 0 && (
+      {loading && <LoadingState />}
+      {!loading && data && data.items.length === 0 && <EmptyState />}
+      {!loading && data && data.items.length > 0 && (
         <div className="table-wrap">
           <table>
             <thead>
@@ -89,13 +101,21 @@ export default function AdminDealsPage() {
               {data.items.map((deal) => (
                 <tr key={deal.id}>
                   <td>{deal.id}</td>
-                  <td>#{deal.listing_id} — {deal.listing_area}</td>
-                  <td>{deal.seller_email}</td>
-                  <td>{deal.buyer_email}</td>
+                  <td>
+                    #{deal.listing_id} — {deal.listing_area}
+                  </td>
+                  <td className="ltr">{deal.seller_email}</td>
+                  <td className="ltr">{deal.buyer_email}</td>
                   <td>
                     <StatusBadge
                       label={dealStateLabels[deal.state]}
-                      accent={deal.state === "closed"}
+                      tone={
+                        deal.state === "closed"
+                          ? "verified"
+                          : deal.state === "cancelled"
+                            ? "danger"
+                            : "warn"
+                      }
                     />
                   </td>
                   <td>
@@ -103,7 +123,7 @@ export default function AdminDealsPage() {
                       ? cancelReasonLabels[deal.cancel_reason] ?? deal.cancel_reason
                       : "—"}
                   </td>
-                  <td>{formatDate(deal.updated_at)}</td>
+                  <td className="td-nowrap">{formatDate(deal.updated_at)}</td>
                 </tr>
               ))}
             </tbody>

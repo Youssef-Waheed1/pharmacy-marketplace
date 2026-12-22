@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { ErrorState, LoadingState } from "@/components/PageState";
+import AdminNav from "@/components/AdminNav";
+import { ErrorState, LoadingState, PageHeader } from "@/components/PageState";
 import { ar } from "@/lib/strings";
 import { useSession } from "@/lib/useSession";
 
@@ -30,25 +31,47 @@ export default function AdminHomePage() {
     );
   }
 
-  const links = [
-    { href: "/admin/verifications", label: ar.adminVerifications },
-    { href: "/admin/listings", label: ar.adminListings },
-    { href: "/admin/users", label: ar.adminUsers },
-    { href: "/admin/deals", label: ar.adminDeals },
-    { href: "/admin/audit", label: ar.adminAudit },
+  const sections = [
+    { href: "/admin/verifications", label: ar.adminVerifications, text: ar.adminVerificationsLead },
+    { href: "/admin/listings", label: ar.adminListings, text: ar.adminListingsLead },
+    { href: "/admin/users", label: ar.adminUsers, text: ar.adminUsersLead },
+    { href: "/admin/deals", label: ar.adminDeals, text: ar.adminDealsLead },
+    { href: "/admin/audit", label: ar.adminAudit, text: ar.adminAuditLead },
   ];
 
   return (
     <div className="page stack">
-      <h1>{ar.adminTitle}</h1>
-      <div className="grid">
-        {links.map((link) => (
-          <Link className="card stack" key={link.href} href={link.href} style={{ textDecoration: "none" }}>
-            <strong>{link.label}</strong>
-            <span className="muted small">اضغط للفتح</span>
-          </Link>
-        ))}
-      </div>
+      <PageHeader title={ar.adminTitle} subtitle={ar.adminLead} />
+      <AdminNav />
+      <section className="card" aria-label={ar.adminTitle}>
+        <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+          {sections.map((section, index) => (
+            <li
+              key={section.href}
+              style={{
+                borderTop: index === 0 ? "none" : "1px solid var(--border)",
+                padding: "var(--s4) 0",
+              }}
+            >
+              <div className="row-between">
+                <div>
+                  <h2 style={{ margin: 0, fontSize: "var(--fs-lg)" }}>
+                    <Link href={section.href} style={{ textDecoration: "none" }}>
+                      {section.label}
+                    </Link>
+                  </h2>
+                  <p className="muted small" style={{ margin: 0 }}>
+                    {section.text}
+                  </p>
+                </div>
+                <Link className="btn btn-sm btn-outline" href={section.href}>
+                  {ar.adminOpen}
+                </Link>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }

@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ErrorState, Field, LoadingState } from "@/components/PageState";
+import AdminNav from "@/components/AdminNav";
+import { EmptyState, ErrorState, Field, LoadingState, PageHeader } from "@/components/PageState";
 import { api, errorMessage } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { ar } from "@/lib/strings";
@@ -36,7 +37,7 @@ export default function AdminAuditPage() {
     if (!sessionLoading && user && isAdmin) void load(1, "");
   }, [sessionLoading, user, isAdmin, load]);
 
-  if (sessionLoading || (user && loading)) {
+  if (sessionLoading || (user && loading && !data)) {
     return (
       <div className="page">
         <LoadingState />
@@ -50,7 +51,9 @@ export default function AdminAuditPage() {
 
   return (
     <div className="page stack">
-      <h1>{ar.adminAudit}</h1>
+      <PageHeader title={ar.adminAudit} subtitle={ar.adminAuditLead} />
+      <AdminNav />
+
       <form
         className="card"
         onSubmit={(e) => {
@@ -59,75 +62,91 @@ export default function AdminAuditPage() {
           void load(1, actionFilter);
         }}
       >
-        <Field label={ar.auditAction} hint="مثال: reveal.succeeded أو listing.verified">
-          <input
-            value={actionFilter}
-            onChange={(e) => setActionFilter(e.target.value)}
-            disabled={loading}
-          />
-        </Field>
-        <button type="submit" className="btn btn-primary" disabled={loading}>
-          {ar.search}
-        </button>
-      </form>
-      {error && <ErrorState message={error} onRetry={() => load(page, actionFilter)} />}
-      {data && data.items.length === 0 && <p className="muted">{ar.empty}</p>}
-      {data && data.items.length > 0 && (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>{ar.auditTime}</th>
-                <th>{ar.auditAction}</th>
-                <th>{ar.auditEntity}</th>
-                <th>{ar.auditActor}</th>
-                <th>التفاصيل</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.items.map((entry) => (
-                <tr key={entry.id}>
-                  <td>{formatDate(entry.created_at)}</td>
-                  <td>{entry.action}</td>
-                  <td>
-                    {entry.entity_type ?? "—"}
-                    {entry.entity_id !== null ? ` #${entry.entity_id}` : ""}
-                  </td>
-                  <td>{entry.actor_id ?? "النظام"}</td>
-                  <td className="small">{JSON.stringify(entry.details)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="filter-bar">
+          <Field
+            label={ar.auditAction}
+            htmlFor="audit-action"
+            hint="مثال: reveal.succeeded أو listing.verified"
+            className="grow"
+          >
+            <input
+              id="audit-action"
+              value={actionFilter}
+              onChange={(e) => setActionFilter(e.target.value)}
+              disabled={loading}
+            />
+          </Field>
+          <div className="form-actions" style={{ marginTop: 0 }}>
+            <button type="submit" className="btn btn-primary" disabled={loading}>
+              {ar.search}
+            </button>
+          </div>
         </div>
+      </form>
+
+      {error && <ErrorState message={error} onRetry={() => load(page, actionFilter)} />}
+      {loading && <LoadingState />}
+      {!loading && data && data.items.length === 0 && <EmptyState />}
+      {!loading && data && data.items.length > 0 && (
+        <>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>{ar.auditTime}</th>
+                  <th>{ar.auditAction}</th>
+                  <th>{ar.auditEntity}</th>
+                  <th>{ar.auditActor}</th>
+                  <th>التفاصيل</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.items.map((entry) => (
+                  <tr key={entry.id}>
+                    <td className="td-nowrap">{formatDate(entry.created_at)}</td>
+                    <td className="ltr">{entry.action}</td>
+                    <td>
+                      {entry.entity_type ?? "—"}
+                      {entry.entity_id !== null ? ` #${entry.entity_id}` : ""}
+                    </td>
+                    <td>{entry.actor_id ?? "النظام"}</td>
+                    <td className="small ltr" style={{ direction: "ltr", textAlign: "start" }}>
+                      {JSON.stringify(entry.details)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="row-between">
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                setPage(page - 1);
+                void load(page - 1, actionFilter);
+              }}
+              disabled={page <= 1 || loading}
+            >
+              {ar.prevPage}
+            </button>
+            <span className="muted small">
+              {ar.page} {page} / {totalPages}
+            </span>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                setPage(page + 1);
+                void load(page + 1, actionFilter);
+              }}
+              disabled={page >= totalPages || loading}
+            >
+              {ar.nextPage}
+            </button>
+          </div>
+        </>
       )}
-      <div className="row" style={{ justifyContent: "space-between" }}>
-        <button
-          type="button"
-          className="btn btn-sm"
-          onClick={() => {
-            setPage(page - 1);
-            void load(page - 1, actionFilter);
-          }}
-          disabled={page <= 1 || loading}
-        >
-          {ar.prevPage}
-        </button>
-        <span className="muted small">
-          {ar.page} {page} / {totalPages}
-        </span>
-        <button
-          type="button"
-          className="btn btn-sm"
-          onClick={() => {
-            setPage(page + 1);
-            void load(page + 1, actionFilter);
-          }}
-          disabled={page >= totalPages || loading}
-        >
-          {ar.nextPage}
-        </button>
-      </div>
     </div>
   );
 }

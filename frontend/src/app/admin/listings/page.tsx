@@ -2,13 +2,28 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ErrorState, Field, LoadingState, StatusBadge } from "@/components/PageState";
+import AdminNav from "@/components/AdminNav";
+import {
+  EmptyState,
+  ErrorState,
+  Field,
+  LoadingState,
+  PageHeader,
+  StatusBadge,
+} from "@/components/PageState";
 import { api, errorMessage } from "@/lib/api";
-import { formatDate, formatPrice } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import { listingStatusLabels, suspendedReasonLabels } from "@/lib/labels";
 import { ar } from "@/lib/strings";
-import type { ListingManage } from "@/lib/types";
+import type { ListingManage, ListingStatus } from "@/lib/types";
 import { useSession } from "@/lib/useSession";
+
+function statusTone(status: ListingStatus) {
+  if (status === "verified") return "verified" as const;
+  if (status === "pending") return "warn" as const;
+  if (status === "rejected" || status === "suspended") return "danger" as const;
+  return "neutral" as const;
+}
 
 export default function AdminListingsPage() {
   const { loading: sessionLoading, user, isAdmin } = useSession({ requireAuth: true, adminOnly: true });
@@ -46,53 +61,85 @@ export default function AdminListingsPage() {
 
   return (
     <div className="page stack">
-      <h1>{ar.adminListings}</h1>
+      <PageHeader title={ar.adminListings} subtitle={ar.adminListingsLead} />
+      <AdminNav />
+
       <div className="card">
-        <Field label="الحالة">
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-            <option value="">الكل</option>
-            <option value="pending">تحت المراجعة</option>
-            <option value="verified">موثق</option>
-            <option value="rejected">مرفوض</option>
-            <option value="suspended">موقوف</option>
-            <option value="sold">مباع</option>
-            <option value="withdrawn">مسحوب</option>
-            <option value="draft">مسودة</option>
-          </select>
-        </Field>
+        <div className="filter-bar">
+          <Field label={ar.statusLabel} htmlFor="admin-listings-status">
+            <select
+              id="admin-listings-status"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              disabled={loading}
+            >
+              <option value="">{ar.allOption}</option>
+              <option value="pending">تحت المراجعة</option>
+              <option value="verified">موثق</option>
+              <option value="rejected">مرفوض</option>
+              <option value="suspended">موقوف</option>
+              <option value="sold">مباع</option>
+              <option value="withdrawn">مسحوب</option>
+              <option value="draft">مسودة</option>
+            </select>
+          </Field>
+        </div>
       </div>
+
       {error && <ErrorState message={error} onRetry={load} />}
-      {!error && items.length === 0 && <p className="muted">{ar.empty}</p>}
-      <div className="stack">
-        {items.map((listing) => (
-          <article className="card stack" key={listing.id}>
-            <div className="row" style={{ justifyContent: "space-between" }}>
-              <strong>
-                {listing.area} — {formatPrice(listing.price)}
-              </strong>
-              <StatusBadge
-                label={listingStatusLabels[listing.status]}
-                accent={listing.status === "verified"}
-              />
-            </div>
-            <span className="muted small">
-              {listing.private.pharmacy_name} — {listing.private.phone}
-            </span>
-            <span className="muted small">آخر تحديث: {formatDate(listing.updated_at)}</span>
-            {listing.suspended_reason && (
-              <span className="muted small">
-                {ar.suspendedReasonLabel}:{" "}
-                {suspendedReasonLabels[listing.suspended_reason] ?? listing.suspended_reason}
-              </span>
-            )}
-            <div>
-              <Link className="btn btn-sm btn-primary" href={`/admin/listings/${listing.id}`}>
-                مراجعة الإعلان
-              </Link>
-            </div>
-          </article>
-        ))}
-      </div>
+      {loading && <LoadingState />}
+      {!loading && !error && items.length === 0 && <EmptyState />}
+
+      {!loading && !error && items.length > 0 && (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>الإعلان</th>
+                <th>{ar.statusLabel}</th>
+                <th>الصيدلية</th>
+                <th>آخر تحديث</th>
+                <th>{ar.actionsCol}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((listing) => (
+                <tr key={listing.id}>
+                  <td>{listing.id}</td>
+                  <td>
+                    <strong>{listing.area}</strong>
+                    <div className="small">
+                      <span className="ltr">{listing.price.toLocaleString("en-US")}</span> جنيه — {listing.size_sqm} م²
+                    </div>
+                  </td>
+                  <td>
+                    <StatusBadge
+                      label={listingStatusLabels[listing.status]}
+                      tone={statusTone(listing.status)}
+                    />
+                    {listing.suspended_reason && (
+                      <div className="muted small">
+                        {suspendedReasonLabels[listing.suspended_reason] ?? listing.suspended_reason}
+                      </div>
+                    )}
+                  </td>
+                  <td className="small">
+                    {listing.private.pharmacy_name}
+                    <div className="muted ltr">{listing.private.phone}</div>
+                  </td>
+                  <td className="td-nowrap">{formatDate(listing.updated_at)}</td>
+                  <td>
+                    <Link className="btn btn-sm btn-primary" href={`/admin/listings/${listing.id}`}>
+                      مراجعة الإعلان
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

@@ -3,7 +3,18 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ErrorState, Field, LoadingState, Notice, StatusBadge } from "@/components/PageState";
+import AdminNav from "@/components/AdminNav";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import { ArrowLeftIcon, DocumentIcon, ImageIcon } from "@/components/Icons";
+import { NextStep } from "@/components/Progress";
+import {
+  ErrorState,
+  Field,
+  LoadingState,
+  PageHeader,
+  StatusBadge,
+} from "@/components/PageState";
+import { toast } from "@/components/Toast";
 import { api, downloadBlob, errorMessage, openBlob } from "@/lib/api";
 import { formatBytes, formatDate, formatPrice } from "@/lib/format";
 import {
@@ -18,9 +29,24 @@ import type {
   AdminInquiryView,
   DocumentPublic,
   ListingManage,
+  ListingStatus,
   PhotoPublic,
 } from "@/lib/types";
 import { useSession } from "@/lib/useSession";
+
+type ConfirmState =
+  | { kind: "reject" | "suspend" | "restore" | "end" }
+  | { kind: "docReject"; id: number }
+  | { kind: "photoReject"; id: number }
+  | { kind: "blockInquiry"; id: number }
+  | null;
+
+function statusTone(status: ListingStatus) {
+  if (status === "verified") return "verified" as const;
+  if (status === "pending") return "warn" as const;
+  if (status === "rejected" || status === "suspended") return "danger" as const;
+  return "neutral" as const;
+}
 
 export default function AdminListingReviewPage() {
   const params = useParams<{ id: string }>();
@@ -34,9 +60,9 @@ export default function AdminListingReviewPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
+  const [confirm, setConfirm] = useState<ConfirmState>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -66,10 +92,10 @@ export default function AdminListingReviewPage() {
   async function runAction(action: () => Promise<void>) {
     setBusy(true);
     setActionError(null);
-    setNotice(null);
     try {
       await action();
-      setNotice(ar.actionDone);
+      setConfirm(null);
+      toast(ar.actionDone);
       await load();
     } catch (err) {
       setActionError(errorMessage(err));
@@ -137,7 +163,10 @@ export default function AdminListingReviewPage() {
     return (
       <div className="page stack">
         <ErrorState message={error ?? ar.notFoundText} onRetry={load} />
-        <Link href="/admin/listings">{ar.adminListings}</Link>
+        <Link href="/admin/listings" className="back-link">
+          <ArrowLeftIcon width={16} height={16} />
+          {ar.adminListings}
+        </Link>
       </div>
     );
   }
@@ -146,34 +175,71 @@ export default function AdminListingReviewPage() {
   const canSuspend = listing.status === "verified";
   const canRestoreOrEnd = listing.status === "suspended";
 
+  let nextTitle: string = ar.noActionNeeded;
+  let nextText: string | undefined;
+  if (canReview) {
+    nextTitle = ar.verifyAction + " / " + ar.reject;
+    nextText = ar.adminListingsLead;
+  } else if (canSuspend) {
+    nextTitle = ar.suspendListing;
+    nextText = ar.suspendConfirmMsg;
+  } else if (canRestoreOrEnd) {
+    nextTitle = ar.restoreListing + " / " + ar.endSuspended;
+    nextText = ar.endConfirmMsg;
+  }
+
+  let dialog: { title: string; message: string; label: string; danger: boolean; run: () => void } | null = null;
+  if (confirm?.kind === "reject") {
+    dialog = { title: ar.rejectListingConfirmTitle, message: ar.rejectListingConfirmMsg, label: ar.reject, danger: true, run: () => void listingAction("reject") };
+  } else if (confirm?.kind === "suspend") {
+    dialog = { title: ar.suspendConfirmTitle, message: ar.suspendConfirmMsg, label: ar.suspendListing, danger: true, run: () => void listingAction("suspend") };
+  } else if (confirm?.kind === "restore") {
+    dialog = { title: ar.restoreListingConfirmTitle, message: ar.restoreListingConfirmMsg, label: ar.restoreListing, danger: false, run: () => void listingAction("restore") };
+  } else if (confirm?.kind === "end") {
+    dialog = { title: ar.endConfirmTitle, message: ar.endConfirmMsg, label: ar.endSuspended, danger: true, run: () => void listingAction("end") };
+  } else if (confirm?.kind === "docReject") {
+    dialog = { title: ar.rejectConfirmTitle, message: ar.rejectConfirmMsg, label: ar.rejectDocument, danger: true, run: () => void reviewDocument(confirm.id, "reject") };
+  } else if (confirm?.kind === "photoReject") {
+    dialog = { title: ar.rejectConfirmTitle, message: ar.rejectConfirmMsg, label: ar.rejectPhoto, danger: true, run: () => void reviewPhoto(confirm.id, "reject") };
+  } else if (confirm?.kind === "blockInquiry") {
+    dialog = { title: ar.blockInquiryConfirmTitle, message: ar.blockInquiryConfirmMsg, label: ar.blockInquiry, danger: true, run: () => void blockInquiry(confirm.id) };
+  }
+
   return (
     <div className="page stack">
-      <Link href="/admin/listings" className="small">
-        {ar.back}
-      </Link>
-      <div className="row" style={{ justifyContent: "space-between" }}>
-        <h1>مراجعة الإعلان #{listing.id}</h1>
-        <StatusBadge
-          label={listingStatusLabels[listing.status]}
-          accent={listing.status === "verified"}
-        />
-      </div>
-      {notice && <Notice>{notice}</Notice>}
+      <PageHeader
+        title={`مراجعة الإعلان #${listing.id}`}
+        subtitle={`${listing.area} — ${formatPrice(listing.price)}`}
+        back={
+          <Link href="/admin/listings" className="back-link">
+            <ArrowLeftIcon width={16} height={16} />
+            {ar.adminListings}
+          </Link>
+        }
+        actions={
+          <StatusBadge label={listingStatusLabels[listing.status]} tone={statusTone(listing.status)} />
+        }
+      />
+      <AdminNav />
+
       {actionError && <ErrorState message={actionError} />}
       {listing.suspended_reason && (
-        <div className="panel-note small">
+        <div className="panel-note panel-note-danger">
           {ar.suspendedReasonLabel}:{" "}
           {suspendedReasonLabels[listing.suspended_reason] ?? listing.suspended_reason}
         </div>
       )}
 
-      <section className="card stack">
+      <section className="card stack-sm">
+        <NextStep who={ar.whoAdmin} title={nextTitle} text={nextText} />
         <h2>{ar.listingTitle}</h2>
         <dl className="kv">
           <dt>{ar.areaLabel}</dt>
           <dd>{listing.area}</dd>
           <dt>{ar.priceLabel}</dt>
-          <dd>{formatPrice(listing.price)}</dd>
+          <dd>
+            <span className="ltr">{listing.price.toLocaleString("en-US")}</span> جنيه
+          </dd>
           <dt>{ar.sizeLabel}</dt>
           <dd>{listing.size_sqm} م²</dd>
           <dt>{ar.summaryLabel}</dt>
@@ -183,68 +249,128 @@ export default function AdminListingReviewPage() {
           <dt>{ar.exactAddress}</dt>
           <dd>{listing.private.exact_address}</dd>
           <dt>{ar.phone}</dt>
-          <dd>{listing.private.phone}</dd>
+          <dd className="ltr">{listing.private.phone}</dd>
           <dt>{ar.whatsapp}</dt>
-          <dd>{listing.private.whatsapp ?? "—"}</dd>
-          <dt>آخر تحديث</dt>
+          <dd className="ltr">{listing.private.whatsapp ?? "—"}</dd>
+          <dt>{ar.verificationUpdated}</dt>
           <dd>{formatDate(listing.updated_at)}</dd>
         </dl>
-        <Field label={ar.reviewNote}>
-          <input value={note} onChange={(e) => setNote(e.target.value)} disabled={busy} />
-        </Field>
-        <div className="row">
-          {canReview && (
-            <>
-              <button type="button" className="btn btn-primary" onClick={() => listingAction("verify")} disabled={busy}>
-                {ar.verifyAction}
-              </button>
-              <button type="button" className="btn" onClick={() => listingAction("reject")} disabled={busy}>
-                {ar.reject}
-              </button>
-            </>
-          )}
-          {canSuspend && (
-            <button type="button" className="btn" onClick={() => listingAction("suspend")} disabled={busy}>
-              {ar.suspendListing}
-            </button>
-          )}
-          {canRestoreOrEnd && (
-            <>
-              <button type="button" className="btn btn-primary" onClick={() => listingAction("restore")} disabled={busy}>
-                {ar.restoreListing}
-              </button>
-              <button type="button" className="btn" onClick={() => listingAction("end")} disabled={busy}>
-                {ar.endSuspended}
-              </button>
-            </>
-          )}
-        </div>
+
+        {(canReview || canSuspend || canRestoreOrEnd) && (
+          <>
+            <Field label={ar.reviewNoteLabel} htmlFor="admin-note" hint={ar.reviewNoteHint} optional>
+              <input
+                id="admin-note"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                disabled={busy}
+              />
+            </Field>
+            <div className="row">
+              {canReview && (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => void listingAction("verify")}
+                    disabled={busy}
+                  >
+                    {ar.verifyAction}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    onClick={() => setConfirm({ kind: "reject" })}
+                    disabled={busy}
+                  >
+                    {ar.reject}
+                  </button>
+                </>
+              )}
+              {canSuspend && (
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  onClick={() => setConfirm({ kind: "suspend" })}
+                  disabled={busy}
+                >
+                  {ar.suspendListing}
+                </button>
+              )}
+              {canRestoreOrEnd && (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => void listingAction("restore")}
+                    disabled={busy}
+                  >
+                    {ar.restoreListing}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    onClick={() => setConfirm({ kind: "end" })}
+                    disabled={busy}
+                  >
+                    {ar.endSuspended}
+                  </button>
+                </>
+              )}
+            </div>
+          </>
+        )}
       </section>
 
-      <section className="card stack">
-        <h2>{ar.documentsTitle}</h2>
+      <section className="card stack-sm">
+        <div className="card-head">
+          <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <DocumentIcon width={20} height={20} />
+            {ar.documentsTitle}
+          </h2>
+          <span className="listing-count">{documents.length}</span>
+        </div>
         {documents.length === 0 ? (
-          <p className="muted">{ar.noDocuments}</p>
+          <p className="muted small" style={{ margin: 0 }}>
+            {ar.noDocuments}
+          </p>
         ) : (
           documents.map((doc) => (
-            <div className="card stack" key={doc.id} style={{ background: "var(--surface-2)" }}>
-              <div className="row" style={{ justifyContent: "space-between" }}>
+            <div className="card-nested stack-sm" key={doc.id}>
+              <div className="row-between">
                 <span>
                   {docTypeLabels[doc.doc_type] ?? doc.doc_type} — {formatBytes(doc.size_bytes)}
                 </span>
-                <StatusBadge label={fileStatusLabels[doc.status]} accent={doc.status === "approved"} />
+                <StatusBadge
+                  label={fileStatusLabels[doc.status]}
+                  tone={doc.status === "approved" ? "verified" : doc.status === "rejected" ? "danger" : "warn"}
+                />
               </div>
               {doc.note && <span className="muted small">{doc.note}</span>}
-              <div className="row">
-                <button type="button" className="btn btn-sm" onClick={() => openFile(`/documents/${doc.id}/file`)}>
+              <div className="table-actions">
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => openFile(`/documents/${doc.id}/file`)}
+                >
                   {ar.downloadDocument}
                 </button>
                 {doc.status === "pending" && (
                   <>
-                    <button type="button" className="btn btn-sm btn-primary" onClick={() => reviewDocument(doc.id, "approve")} disabled={busy}>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      onClick={() => void reviewDocument(doc.id, "approve")}
+                      disabled={busy}
+                    >
                       {ar.approveDocument}
                     </button>
-                    <button type="button" className="btn btn-sm" onClick={() => reviewDocument(doc.id, "reject")} disabled={busy}>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-danger"
+                      onClick={() => setConfirm({ kind: "docReject", id: doc.id })}
+                      disabled={busy}
+                    >
                       {ar.rejectDocument}
                     </button>
                   </>
@@ -255,27 +381,53 @@ export default function AdminListingReviewPage() {
         )}
       </section>
 
-      <section className="card stack">
-        <h2>{ar.photos}</h2>
+      <section className="card stack-sm">
+        <div className="card-head">
+          <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <ImageIcon width={20} height={20} />
+            {ar.photos}
+          </h2>
+          <span className="listing-count">{photos.length}</span>
+        </div>
         {photos.length === 0 ? (
-          <p className="muted">{ar.noUploadedPhotos}</p>
+          <p className="muted small" style={{ margin: 0 }}>
+            {ar.noUploadedPhotos}
+          </p>
         ) : (
           photos.map((photo) => (
-            <div className="card stack" key={photo.id} style={{ background: "var(--surface-2)" }}>
-              <div className="row" style={{ justifyContent: "space-between" }}>
+            <div className="card-nested stack-sm" key={photo.id}>
+              <div className="row-between">
                 <span>{formatBytes(photo.size_bytes)}</span>
-                <StatusBadge label={fileStatusLabels[photo.status]} accent={photo.status === "approved"} />
+                <StatusBadge
+                  label={fileStatusLabels[photo.status]}
+                  tone={photo.status === "approved" ? "verified" : photo.status === "rejected" ? "danger" : "warn"}
+                />
               </div>
-              <div className="row">
-                <button type="button" className="btn btn-sm" onClick={() => openFile(`/photos/${photo.id}/file`)}>
+              {photo.note && <span className="muted small">{photo.note}</span>}
+              <div className="table-actions">
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => openFile(`/photos/${photo.id}/file`)}
+                >
                   {ar.viewerTitle}
                 </button>
                 {photo.status === "pending" && (
                   <>
-                    <button type="button" className="btn btn-sm btn-primary" onClick={() => reviewPhoto(photo.id, "approve")} disabled={busy}>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      onClick={() => void reviewPhoto(photo.id, "approve")}
+                      disabled={busy}
+                    >
                       {ar.approvePhoto}
                     </button>
-                    <button type="button" className="btn btn-sm" onClick={() => reviewPhoto(photo.id, "reject")} disabled={busy}>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-danger"
+                      onClick={() => setConfirm({ kind: "photoReject", id: photo.id })}
+                      disabled={busy}
+                    >
                       {ar.rejectPhoto}
                     </button>
                   </>
@@ -286,32 +438,52 @@ export default function AdminListingReviewPage() {
         )}
       </section>
 
-      <section className="card stack">
+      <section className="card stack-sm">
         <h2>طلبات الاهتمام</h2>
         {inquiries.length === 0 ? (
-          <p className="muted">{ar.empty}</p>
+          <p className="muted small" style={{ margin: 0 }}>
+            {ar.empty}
+          </p>
         ) : (
           inquiries.map((inquiry) => (
-            <div className="card stack" key={inquiry.id} style={{ background: "var(--surface-2)" }}>
-              <div className="row" style={{ justifyContent: "space-between" }}>
-                <strong>طلب #{inquiry.id}</strong>
-                <StatusBadge label={inquiryStatusLabels[inquiry.status]} accent={inquiry.status === "approved"} />
+            <div className="card-nested stack-sm" key={inquiry.id}>
+              <div className="row-between">
+                <strong>
+                  {ar.requestTitle} #{inquiry.id}
+                </strong>
+                <StatusBadge
+                  label={inquiryStatusLabels[inquiry.status]}
+                  tone={
+                    inquiry.status === "approved"
+                      ? "verified"
+                      : inquiry.status === "pending"
+                        ? "warn"
+                        : inquiry.status === "rejected" || inquiry.status === "blocked"
+                          ? "danger"
+                          : "neutral"
+                  }
+                />
               </div>
               <dl className="kv">
                 <dt>{ar.buyerName}</dt>
                 <dd>{inquiry.buyer_name}</dd>
                 <dt>{ar.buyerEmail}</dt>
-                <dd>{inquiry.buyer_email}</dd>
+                <dd className="ltr">{inquiry.buyer_email}</dd>
                 <dt>{ar.buyerPhone}</dt>
-                <dd>{inquiry.buyer_phone ?? "—"}</dd>
+                <dd className="ltr">{inquiry.buyer_phone ?? "—"}</dd>
                 <dt>{ar.buyerMessage}</dt>
                 <dd style={{ whiteSpace: "pre-wrap" }}>{inquiry.message}</dd>
                 <dt>{ar.inquiryRevealedAt}</dt>
                 <dd>{formatDate(inquiry.revealed_at)}</dd>
               </dl>
               {(inquiry.status === "pending" || inquiry.status === "approved") && (
-                <div>
-                  <button type="button" className="btn btn-sm" onClick={() => blockInquiry(inquiry.id)} disabled={busy}>
+                <div className="row">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-danger"
+                    onClick={() => setConfirm({ kind: "blockInquiry", id: inquiry.id })}
+                    disabled={busy}
+                  >
                     {ar.blockInquiry}
                   </button>
                 </div>
@@ -320,6 +492,17 @@ export default function AdminListingReviewPage() {
           ))
         )}
       </section>
+
+      <ConfirmDialog
+        open={confirm !== null}
+        title={dialog?.title ?? ""}
+        message={dialog?.message ?? ""}
+        confirmLabel={dialog?.label ?? ""}
+        danger={dialog?.danger}
+        busy={busy}
+        onConfirm={() => dialog?.run()}
+        onCancel={() => setConfirm(null)}
+      />
     </div>
   );
 }

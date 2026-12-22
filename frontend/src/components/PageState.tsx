@@ -119,6 +119,7 @@ export function Field({
   htmlFor,
   optional = false,
   required = false,
+  className,
 }: {
   label: string;
   children: ReactNode;
@@ -127,9 +128,10 @@ export function Field({
   htmlFor?: string;
   optional?: boolean;
   required?: boolean;
+  className?: string;
 }) {
   return (
-    <div className="field">
+    <div className={`field${className ? ` ${className}` : ""}`}>
       <label className="field-label" htmlFor={htmlFor}>
         {label}
         {required && (
