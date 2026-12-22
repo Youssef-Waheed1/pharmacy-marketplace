@@ -78,7 +78,8 @@
 }
 
 html {
-  scroll-behavior: smooth;
+  /* Keep the scrollbar space on short pages so the layout width never changes between routes. */
+  scrollbar-gutter: stable;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -2339,6 +2340,35 @@ tr:last-child td {
     color: var(--success);
   }
 }
+/* Later visits in the same tab: show the final "revealed" state without replaying. */
+html[data-hero-seq="done"] .contact-card .seq-badge-wait,
+html[data-hero-seq="done"] .contact-card .seq-masked {
+  animation: none;
+  opacity: 0;
+}
+
+html[data-hero-seq="done"] .contact-card .seq-badge-ok,
+html[data-hero-seq="done"] .contact-card .seq-value {
+  animation: none;
+  opacity: 1;
+}
+
+html[data-hero-seq="done"] .contact-card .seq-cond .check-icon {
+  animation: none;
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+html[data-hero-seq="done"] .contact-card .seq-cond .check-icon svg:first-child {
+  animation: none;
+  opacity: 0;
+}
+
+html[data-hero-seq="done"] .contact-card .seq-cond .check-icon svg:last-child {
+  animation: none;
+  opacity: 1;
+}
+
 @keyframes pageIn {
   from {
     opacity: 0;

@@ -63,6 +63,19 @@ export default function HomePage() {
     void load();
   }, [load]);
 
+  // The hero sequence plays once per tab. After it finishes, mark it as done so
+  // coming back to this page from another route does not replay it.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (root.getAttribute("data-hero-seq") === "done") return;
+    try {
+      sessionStorage.setItem("pm_hero_seq", "1");
+    } catch {
+      // Storage can be unavailable; the sequence still plays on this visit.
+    }
+    window.setTimeout(() => root.setAttribute("data-hero-seq", "done"), 1500);
+  }, []);
+
   return (
     <>
       {/* Hero: what it is, who it is for, two actions, and the hidden contact visual */}

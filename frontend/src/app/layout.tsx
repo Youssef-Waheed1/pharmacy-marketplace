@@ -22,6 +22,15 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ar" dir="rtl" className={arabic.variable}>
+      <head>
+        {/* The landing hero sequence plays once per tab: later visits show its final state. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{if(sessionStorage.getItem('pm_hero_seq'))document.documentElement.setAttribute('data-hero-seq','done')}catch(e){}",
+          }}
+        />
+      </head>
       <body>
         <Header />
         <main>{children}</main>

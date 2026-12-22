@@ -22,17 +22,24 @@ interface SessionOptions {
   redirectOnSuccess?: boolean;
 }
 
+// Shared between all useSession() calls in the tab, so a new page does not go back to
+// "loading" (and flash a spinner) while the user is already known.
+let sessionCache: { user: UserPublic | null; verifications: VerificationPublic[] } | null = null;
+
 export function useSession(options: SessionOptions = {}): Session {
   const { requireAuth = false, adminOnly = false, redirectOnSuccess = true } = options;
   const router = useRouter();
   const pathname = usePathname();
-  const [loading, setLoading] = useState(true);
-  const [user, setUser] = useState<UserPublic | null>(null);
-  const [verifications, setVerifications] = useState<VerificationPublic[]>([]);
+  const [loading, setLoading] = useState(sessionCache === null);
+  const [user, setUser] = useState<UserPublic | null>(sessionCache?.user ?? null);
+  const [verifications, setVerifications] = useState<VerificationPublic[]>(
+    sessionCache?.verifications ?? [],
+  );
 
   const load = useCallback(async () => {
     const token = getToken();
     if (!token) {
+      sessionCache = null;
       setUser(null);
       setVerifications([]);
       setLoading(false);
@@ -46,6 +53,7 @@ export function useSession(options: SessionOptions = {}): Session {
         api<UserPublic>("/auth/me"),
         api<VerificationPublic[]>("/verifications/me"),
       ]);
+      sessionCache = { user: me, verifications: myVerifications };
       setUser(me);
       setVerifications(myVerifications);
       setLoading(false);
@@ -55,6 +63,7 @@ export function useSession(options: SessionOptions = {}): Session {
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         clearToken();
+        sessionCache = null;
         setUser(null);
         setVerifications([]);
         setLoading(false);
@@ -73,6 +82,7 @@ export function useSession(options: SessionOptions = {}): Session {
 
   const logout = useCallback(() => {
     clearToken();
+    sessionCache = null;
     setUser(null);
     setVerifications([]);
     router.push("/");
