@@ -28,8 +28,9 @@ router = APIRouter(tags=["inquiries"])
 
 
 def _buyer_view(
-    inquiry: Inquiry, listing: Listing, agreement_status: str
+    db: Session, inquiry: Inquiry, listing: Listing, agreement_status: str
 ) -> InquiryBuyerView:
+    deal = inquiry_service.get_deal_for_inquiry(db, inquiry.id)
     return InquiryBuyerView(
         id=inquiry.id,
         listing_id=listing.id,
@@ -40,6 +41,7 @@ def _buyer_view(
         revealed_at=inquiry.revealed_at,
         created_at=inquiry.created_at,
         agreement_status=agreement_status,
+        deal_id=deal.id if deal else None,
     )
 
 
@@ -53,7 +55,7 @@ def create_inquiry(
     listing = listing_service.get_listing(db, listing_id)
     inquiry = inquiry_service.create_inquiry(db, user, listing, payload.message)
     agreement = inquiry_service.get_agreement(db, inquiry.id)
-    return _buyer_view(inquiry, listing, agreement.status)
+    return _buyer_view(db, inquiry, listing, agreement.status)
 
 
 @router.get("/inquiries/mine", response_model=list[InquiryBuyerView])
@@ -61,7 +63,7 @@ def my_inquiries(
     user: User = Depends(get_current_user), db: Session = Depends(get_db)
 ) -> list[InquiryBuyerView]:
     return [
-        _buyer_view(inquiry, listing, agreement.status)
+        _buyer_view(db, inquiry, listing, agreement.status)
         for inquiry, listing, agreement in inquiry_service.list_buyer_inquiries(db, user)
     ]
 
@@ -89,10 +91,12 @@ def listing_inquiries(
             "created_at": inquiry.created_at,
             "agreement_status": agreement.status,
         }
+        deal = inquiry_service.get_deal_for_inquiry(db, inquiry.id)
+        with_deal = {**base, "deal_id": deal.id if deal else None}
         if is_other_admin:
             views.append(
                 {
-                    **base,
+                    **with_deal,
                     "buyer_id": buyer.id,
                     "buyer_email": buyer.email,
                     "buyer_name": buyer.display_name,
@@ -103,7 +107,7 @@ def listing_inquiries(
             # The seller sees the buyer's name and contact only after approving the inquiry.
             views.append(
                 {
-                    **base,
+                    **with_deal,
                     "buyer_name": buyer.display_name,
                     "buyer_email": buyer.email,
                     "buyer_phone": buyer.phone,
@@ -148,7 +152,7 @@ def withdraw_inquiry(
     inquiry = inquiry_service.withdraw_inquiry(db, inquiry_id, user)
     listing = listing_service.get_listing(db, inquiry.listing_id)
     agreement = inquiry_service.get_agreement(db, inquiry.id)
-    return _buyer_view(inquiry, listing, agreement.status)
+    return _buyer_view(db, inquiry, listing, agreement.status)
 
 
 @router.post("/inquiries/{inquiry_id}/contact", response_model=ContactOut)

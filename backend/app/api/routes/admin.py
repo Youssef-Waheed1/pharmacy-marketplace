@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app.api.deps import require_admin
 from app.core.errors import AppError
@@ -10,6 +10,12 @@ from app.models.user import User
 from app.models.verification import Verification
 from app.schemas.listing import ListingManage, ListingRejectRequest
 from app.schemas.listing_file import DocumentPublic, FileReviewRequest, PhotoPublic
+from app.schemas.admin import (
+    AdminDealListResponse,
+    AdminDealView,
+    AdminUserListResponse,
+    AdminUserView,
+)
 from app.schemas.audit import AuditLogListResponse, AuditLogPublic
 from app.schemas.inquiry import InquiryDecisionResponse
 from pydantic import BaseModel
@@ -270,6 +276,42 @@ def admin_block_inquiry(
     return InquiryDecisionResponse(id=inquiry.id, status=inquiry.status, deal_id=None)
 
 
+@router.get("/users", response_model=AdminUserListResponse)
+def admin_list_users(
+    search: str | None = Query(default=None, max_length=100),
+    page: int = Query(default=1, ge=1),
+    size: int = Query(default=20, ge=1, le=100),
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> AdminUserListResponse:
+    from sqlalchemy import func, or_
+
+    conditions = []
+    if search:
+        pattern = f"%{search.strip()}%"
+        conditions.append(or_(User.email.ilike(pattern), User.display_name.ilike(pattern)))
+    total = db.execute(
+        select(func.count()).select_from(User).where(*conditions)
+    ).scalar_one()
+    rows = (
+        db.execute(
+            select(User)
+            .where(*conditions)
+            .order_by(User.id)
+            .offset((page - 1) * size)
+            .limit(size)
+        )
+        .scalars()
+        .all()
+    )
+    return AdminUserListResponse(
+        items=[AdminUserView.model_validate(row) for row in rows],
+        total=int(total),
+        page=page,
+        size=size,
+    )
+
+
 @router.post("/users/{user_id}/block", response_model=UserBlockResponse)
 def admin_block_user(
     user_id: int,
@@ -291,6 +333,58 @@ def admin_unblock_user(
 
 
 # ---- Audit log ----
+
+
+@router.get("/deals", response_model=AdminDealListResponse)
+def admin_list_deals(
+    state: str | None = Query(default=None, max_length=20),
+    page: int = Query(default=1, ge=1),
+    size: int = Query(default=20, ge=1, le=100),
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> AdminDealListResponse:
+    from sqlalchemy import func
+
+    from app.models.inquiry import Deal, Inquiry
+    from app.models.listing import Listing
+
+    seller = aliased(User)
+    buyer = aliased(User)
+    base = (
+        select(Deal, Listing, seller.email, buyer.email)
+        .join(Listing, Deal.listing_id == Listing.id)
+        .join(Inquiry, Deal.inquiry_id == Inquiry.id)
+        .join(seller, Listing.seller_id == seller.id)
+        .join(buyer, Inquiry.buyer_id == buyer.id)
+    )
+    count_query = select(func.count()).select_from(Deal)
+    if state:
+        base = base.where(Deal.state == state)
+        count_query = count_query.where(Deal.state == state)
+    total = db.execute(count_query).scalar_one()
+    rows = db.execute(
+        base.order_by(Deal.id.desc()).offset((page - 1) * size).limit(size)
+    ).all()
+    return AdminDealListResponse(
+        items=[
+            AdminDealView(
+                id=deal.id,
+                listing_id=listing.id,
+                listing_area=listing.area,
+                inquiry_id=deal.inquiry_id,
+                seller_email=seller_email,
+                buyer_email=buyer_email,
+                state=deal.state,
+                cancel_reason=deal.cancel_reason,
+                created_at=deal.created_at,
+                updated_at=deal.updated_at,
+            )
+            for deal, listing, seller_email, buyer_email in rows
+        ],
+        total=int(total),
+        page=page,
+        size=size,
+    )
 
 
 @router.get("/audit-logs", response_model=AuditLogListResponse)

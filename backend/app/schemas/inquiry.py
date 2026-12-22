@@ -28,6 +28,7 @@ class InquiryBuyerView(BaseModel):
     revealed_at: datetime | None
     created_at: datetime
     agreement_status: str
+    deal_id: int | None
 
 
 class SellerInquiryView(BaseModel):

@@ -13,5 +13,6 @@
 | 9 | What value keeps buyer and seller on the platform so they do not close the deal outside it? | Interviews | Open |
 | 10 | Which listing fields and photos count as a recognizable detail that must stay hidden? | Interviews | Open |
 | 11 | How long do we keep documents, photos and audit logs? | Lawyer | Open |
+| 12 | What made a buyer distrust a pharmacy ad before, and what would they need to see before they visit? | Interview 5 buyer pharmacists | Open |
 
 Interview opener: "احكيلي آخر مرة حاولت تبيع أو تشتري صيدلية، إيه اللي عطلك؟"
