@@ -1,17 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
-import { EmptyState, ErrorState, Field, LoadingState, StatusBadge } from "@/components/PageState";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { SearchIcon } from "@/components/Icons";
+import ListingCard from "@/components/ListingCard";
+import { EmptyState, ErrorState, Field, LoadingState, SkeletonCards } from "@/components/PageState";
 import { api, errorMessage } from "@/lib/api";
-import { formatPrice } from "@/lib/format";
 import { ar } from "@/lib/strings";
 import type { ListingListResponse } from "@/lib/types";
 
 const PAGE_SIZE = 9;
 
-export default function ListingsPage() {
-  const [area, setArea] = useState("");
+function ListingsInner() {
+  const searchParams = useSearchParams();
+  const initialArea = searchParams.get("area") ?? "";
+  const started = useRef(false);
+
+  const [area, setArea] = useState(initialArea);
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
   const [page, setPage] = useState(1);
@@ -19,28 +24,35 @@ export default function ListingsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async (nextPage: number, filters: { area: string; minPrice: string; maxPrice: string }) => {
-    setLoading(true);
-    setError(null);
-    const params = new URLSearchParams();
-    params.set("page", String(nextPage));
-    params.set("size", String(PAGE_SIZE));
-    if (filters.area.trim()) params.set("area", filters.area.trim());
-    if (filters.minPrice) params.set("min_price", filters.minPrice);
-    if (filters.maxPrice) params.set("max_price", filters.maxPrice);
-    try {
-      const result = await api<ListingListResponse>(`/listings?${params.toString()}`, { auth: false });
-      setData(result);
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const load = useCallback(
+    async (nextPage: number, filters: { area: string; minPrice: string; maxPrice: string }) => {
+      setLoading(true);
+      setError(null);
+      const params = new URLSearchParams();
+      params.set("page", String(nextPage));
+      params.set("size", String(PAGE_SIZE));
+      if (filters.area.trim()) params.set("area", filters.area.trim());
+      if (filters.minPrice) params.set("min_price", filters.minPrice);
+      if (filters.maxPrice) params.set("max_price", filters.maxPrice);
+      try {
+        const result = await api<ListingListResponse>(`/listings?${params.toString()}`, {
+          auth: false,
+        });
+        setData(result);
+      } catch (err) {
+        setError(errorMessage(err));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
-    void load(1, { area: "", minPrice: "", maxPrice: "" });
-  }, [load]);
+    if (started.current) return;
+    started.current = true;
+    void load(1, { area: initialArea, minPrice: "", maxPrice: "" });
+  }, [initialArea, load]);
 
   function search(event: React.FormEvent) {
     event.preventDefault();
@@ -64,12 +76,27 @@ export default function ListingsPage() {
   const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
 
   return (
-    <div className="page stack">
-      <h1>{ar.listingsTitle}</h1>
+    <div className="page stack" style={{ gap: 22 }}>
+      <div>
+        <span className="eyebrow">{ar.listings}</span>
+        <h1>{ar.listingsTitle}</h1>
+        <p className="lead" style={{ margin: 0 }}>
+          {ar.listingsHeaderSubtitle}
+        </p>
+      </div>
+
       <form className="card" onSubmit={search}>
-        <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }}>
+        <div
+          className="grid"
+          style={{ gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12 }}
+        >
           <Field label={ar.searchArea}>
-            <input value={area} onChange={(e) => setArea(e.target.value)} disabled={loading} />
+            <input
+              value={area}
+              onChange={(e) => setArea(e.target.value)}
+              disabled={loading}
+              placeholder={ar.heroSearchPlaceholder}
+            />
           </Field>
           <Field label={ar.minPrice}>
             <input
@@ -90,8 +117,9 @@ export default function ListingsPage() {
             />
           </Field>
         </div>
-        <div className="row">
+        <div className="row" style={{ marginTop: 4 }}>
           <button type="submit" className="btn btn-primary" disabled={loading}>
+            <SearchIcon width={18} height={18} />
             {ar.search}
           </button>
           <button type="button" className="btn" onClick={clearFilters} disabled={loading}>
@@ -100,41 +128,36 @@ export default function ListingsPage() {
         </div>
       </form>
 
-      {loading && <LoadingState />}
+      {loading && <SkeletonCards count={6} />}
       {error && <ErrorState message={error} onRetry={() => load(page, { area, minPrice, maxPrice })} />}
       {!loading && !error && data && (
         <>
-          <p className="muted">
-            {ar.totalResults}: {data.total}
-          </p>
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <strong style={{ color: "var(--olive)" }}>
+              {ar.totalResults}: <span>{data.total}</span>
+            </strong>
+          </div>
+
           {data.items.length === 0 ? (
-            <EmptyState />
+            <EmptyState icon="🔍" title={ar.listingsTitle}>
+              <button type="button" className="btn btn-sm" onClick={clearFilters}>
+                {ar.clearFilters}
+              </button>
+            </EmptyState>
           ) : (
             <div className="grid">
               {data.items.map((listing) => (
-                <article className="card stack" key={listing.id}>
-                  <div className="row" style={{ justifyContent: "space-between" }}>
-                    <strong>{listing.area}</strong>
-                    <StatusBadge label={ar.verifiedBadge} accent />
-                  </div>
-                  <div>{formatPrice(listing.price)}</div>
-                  <div className="muted small">
-                    {ar.sizeLabel}: {listing.size_sqm} م²
-                  </div>
-                  <p className="small">{listing.summary}</p>
-                  <Link className="btn btn-primary btn-sm" href={`/listings/${listing.id}`}>
-                    {ar.listingTitle}
-                  </Link>
-                </article>
+                <ListingCard key={listing.id} listing={listing} />
               ))}
             </div>
           )}
-          <div className="row" style={{ justifyContent: "space-between" }}>
+
+          <div className="row" style={{ justifyContent: "space-between", marginTop: 4 }}>
             <button
               type="button"
               className="btn btn-sm"
               onClick={() => goTo(page - 1)}
-              disabled={page <= 1 || loading}
+              disabled={page <= 1}
             >
               {ar.prevPage}
             </button>
@@ -145,7 +168,7 @@ export default function ListingsPage() {
               type="button"
               className="btn btn-sm"
               onClick={() => goTo(page + 1)}
-              disabled={page >= totalPages || loading}
+              disabled={page >= totalPages}
             >
               {ar.nextPage}
             </button>
@@ -153,5 +176,19 @@ export default function ListingsPage() {
         </>
       )}
     </div>
+  );
+}
+
+export default function ListingsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="page">
+          <LoadingState />
+        </div>
+      }
+    >
+      <ListingsInner />
+    </Suspense>
   );
 }

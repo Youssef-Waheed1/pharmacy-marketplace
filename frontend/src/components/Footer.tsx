@@ -1,0 +1,57 @@
+import Link from "next/link";
+import { LogoMark } from "@/components/Icons";
+import { ar } from "@/lib/strings";
+
+export default function Footer() {
+  return (
+    <footer className="site-footer">
+      <div className="footer-inner">
+        <div className="footer-grid">
+          <div>
+            <div className="footer-brand">
+              <span className="brand-mark" aria-hidden="true">
+                <LogoMark />
+              </span>
+              {ar.appName}
+            </div>
+            <p className="small">{ar.appDescription}</p>
+          </div>
+
+          <div className="footer-col">
+            <h3>{ar.footerLinksTitle}</h3>
+            <ul className="footer-links">
+              <li>
+                <Link href="/listings">{ar.listings}</Link>
+              </li>
+              <li>
+                <Link href="/verification">{ar.verification}</Link>
+              </li>
+              <li>
+                <Link href="/profile">{ar.profile}</Link>
+              </li>
+              <li>
+                <Link href="/register">{ar.register}</Link>
+              </li>
+            </ul>
+          </div>
+
+          <div className="footer-col">
+            <h3>{ar.footerProtectTitle}</h3>
+            <ul className="footer-points">
+              <li>{ar.homeTrust1}</li>
+              <li>{ar.homeTrust2}</li>
+              <li>{ar.homeTrust3}</li>
+            </ul>
+          </div>
+        </div>
+
+        <div className="footer-bottom">
+          <span>
+            © {new Date().getFullYear()} {ar.appName}
+          </span>
+          <span>{ar.footerNote}</span>
+        </div>
+      </div>
+    </footer>
+  );
+}

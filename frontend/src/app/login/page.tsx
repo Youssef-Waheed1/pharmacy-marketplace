@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { CheckIcon } from "@/components/Icons";
 import { ErrorState, Field } from "@/components/PageState";
 import { api, errorMessage, setToken } from "@/lib/api";
 import { ar } from "@/lib/strings";
@@ -41,35 +42,63 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="page stack" style={{ maxWidth: 520 }}>
-      <h1>{ar.loginTitle}</h1>
-      {error && <ErrorState message={error} />}
-      <form className="card" onSubmit={submit}>
-        <Field label={ar.email}>
-          <input
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            disabled={busy}
-          />
-        </Field>
-        <Field label={ar.password}>
-          <input
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            disabled={busy}
-          />
-        </Field>
-        <button type="submit" className="btn btn-primary" disabled={busy}>
-          {busy ? ar.loading : ar.login}
-        </button>
-      </form>
-      <Link href="/register">{ar.noAccount}</Link>
+    <div className="page">
+      <div className="auth">
+        <aside className="auth-aside">
+          <span className="hero-pill" style={{ alignSelf: "flex-start" }}>
+            <span className="pulse-dot" aria-hidden="true" />
+            {ar.brandTagline}
+          </span>
+          <h2>{ar.loginAsideTitle}</h2>
+          <p>{ar.loginAsideText}</p>
+          <ul>
+            <li>
+              <CheckIcon />
+              {ar.heroPoint1}
+            </li>
+            <li>
+              <CheckIcon />
+              {ar.heroPoint2}
+            </li>
+            <li>
+              <CheckIcon />
+              {ar.heroPoint3}
+            </li>
+          </ul>
+        </aside>
+        <div className="auth-main">
+          <h1>{ar.loginTitle}</h1>
+          {error && <ErrorState message={error} />}
+          <form onSubmit={submit}>
+            <Field label={ar.email}>
+              <input
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                disabled={busy}
+              />
+            </Field>
+            <Field label={ar.password}>
+              <input
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                disabled={busy}
+              />
+            </Field>
+            <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
+              {busy ? ar.loading : ar.login}
+            </button>
+          </form>
+          <p className="small" style={{ marginTop: 14, marginBottom: 0 }}>
+            <Link href="/register">{ar.noAccount}</Link>
+          </p>
+        </div>
+      </div>
     </div>
   );
 }

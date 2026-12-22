@@ -1,8 +1,17 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { IBM_Plex_Sans_Arabic } from "next/font/google";
+import Footer from "@/components/Footer";
 import Header from "@/components/Header";
 import { ar } from "@/lib/strings";
 import "./globals.css";
+
+const arabic = IBM_Plex_Sans_Arabic({
+  subsets: ["arabic", "latin"],
+  weight: ["300", "400", "500", "600", "700"],
+  variable: "--font-arabic",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: ar.appName,
@@ -11,10 +20,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="ar" dir="rtl">
+    <html lang="ar" dir="rtl" className={arabic.variable}>
       <body>
         <Header />
         <main>{children}</main>
+        <Footer />
       </body>
     </html>
   );

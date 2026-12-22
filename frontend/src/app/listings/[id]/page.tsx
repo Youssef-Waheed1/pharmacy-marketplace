@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ErrorState, Field, LoadingState, StatusBadge } from "@/components/PageState";
+import { ArrowLeftIcon, LockIcon, LogoMark } from "@/components/Icons";
+import { ErrorState, Field, LoadingState, SkeletonBlock, StatusBadge } from "@/components/PageState";
 import { API_BASE, api, errorMessage } from "@/lib/api";
 import { formatDate, formatPrice } from "@/lib/format";
 import { ar } from "@/lib/strings";
@@ -78,8 +79,11 @@ export default function ListingDetailPage() {
 
   if (loading) {
     return (
-      <div className="page">
-        <LoadingState />
+      <div className="page stack">
+        <div className="skeleton" style={{ height: 220, borderRadius: 18 }} />
+        <div className="card">
+          <SkeletonBlock lines={4} />
+        </div>
       </div>
     );
   }
@@ -87,99 +91,134 @@ export default function ListingDetailPage() {
     return (
       <div className="page stack">
         <ErrorState message={error ?? ar.notFoundText} onRetry={load} />
-        <Link href="/listings">{ar.listings}</Link>
+        <Link href="/listings" className="back-link">
+          <ArrowLeftIcon width={16} height={16} />
+          {ar.listings}
+        </Link>
       </div>
     );
   }
 
   return (
-    <div className="page stack">
-      <Link href="/listings" className="small">
+    <div className="page stack" style={{ gap: 18 }}>
+      <Link href="/listings" className="back-link">
+        <ArrowLeftIcon width={16} height={16} />
         {ar.back}
       </Link>
+
       <div className="row" style={{ justifyContent: "space-between" }}>
-        <h1>{ar.listingTitle}</h1>
+        <h1 style={{ margin: 0 }}>{ar.listingTitle}</h1>
         <StatusBadge label={ar.verifiedBadge} accent />
       </div>
 
-      <section className="card stack">
-        <dl className="kv">
-          <dt>{ar.areaLabel}</dt>
-          <dd>{listing.area}</dd>
-          <dt>{ar.priceLabel}</dt>
-          <dd>{formatPrice(listing.price)}</dd>
-          <dt>{ar.sizeLabel}</dt>
-          <dd>{listing.size_sqm} م²</dd>
-          <dt>{ar.listingTypeLabel}</dt>
-          <dd>{ar.listingTypeSale}</dd>
-          <dt>تاريخ النشر</dt>
-          <dd>{formatDate(listing.created_at)}</dd>
-        </dl>
-        <hr className="divider" />
-        <h2>وصف الإعلان</h2>
-        <p style={{ whiteSpace: "pre-wrap" }}>{listing.summary}</p>
-      </section>
+      <div className="detail-layout">
+        {/* Main column */}
+        <div className="stack" style={{ gap: 18 }}>
+          <section className="card stack">
+            {photos.length > 0 ? (
+              <div className="gallery">
+                {photos.map((photo) => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    key={photo.id}
+                    src={`${API_BASE}/photos/${photo.id}/file`}
+                    alt="صورة الصيدلية"
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="cover-hero" aria-hidden="true">
+                <LogoMark />
+              </div>
+            )}
 
-      <section className="card stack">
-        <h2>{ar.photos}</h2>
-        {photos.length === 0 ? (
-          <p className="muted">{ar.noPhotos}</p>
-        ) : (
-          <div className="grid">
-            {photos.map((photo) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                key={photo.id}
-                className="thumb"
-                src={`${API_BASE}/photos/${photo.id}/file`}
-                alt="صورة الصيدلية"
-              />
-            ))}
-          </div>
-        )}
-      </section>
+            <div className="facts-bar">
+              <div className="fact fact-price">
+                <span>{ar.priceLabel}</span>
+                <strong>{formatPrice(listing.price)}</strong>
+              </div>
+              <div className="fact">
+                <span>{ar.areaLabel}</span>
+                <strong>{listing.area}</strong>
+              </div>
+              <div className="fact">
+                <span>{ar.sizeLabel}</span>
+                <strong>{listing.size_sqm} م²</strong>
+              </div>
+              <div className="fact">
+                <span>{ar.publishedAt}</span>
+                <strong>{formatDate(listing.created_at)}</strong>
+              </div>
+            </div>
+          </section>
 
-      <section className="card stack">
-        <h2>{ar.sendInquiry}</h2>
-        {sessionLoading ? (
-          <LoadingState />
-        ) : !user ? (
-          <div className="stack">
-            <p className="muted">{ar.loginToInquire}</p>
-            <Link className="btn btn-primary" href={`/login?next=/listings/${listing.id}`}>
-              {ar.login}
-            </Link>
+          <section className="card stack">
+            <span className="eyebrow">{ar.listingDescription}</span>
+            <p style={{ whiteSpace: "pre-wrap", margin: 0, fontSize: "1.02rem" }}>
+              {listing.summary}
+            </p>
+          </section>
+        </div>
+
+        {/* Side column */}
+        <aside className="detail-aside">
+          <section className="card stack">
+            <h2 style={{ margin: 0, fontSize: "1.15rem" }}>{ar.sendInquiry}</h2>
+            {sessionLoading ? (
+              <LoadingState />
+            ) : !user ? (
+              <div className="stack" style={{ gap: 10 }}>
+                <p className="muted small" style={{ margin: 0 }}>
+                  {ar.loginToInquire}
+                </p>
+                <Link className="btn btn-primary btn-block" href={`/login?next=/listings/${listing.id}`}>
+                  {ar.login}
+                </Link>
+              </div>
+            ) : user.is_blocked ? (
+              <ErrorState message={ar.blockedAccount} />
+            ) : isOwn ? (
+              <p className="muted small" style={{ margin: 0 }}>
+                {ar.inquireOwnListing}
+              </p>
+            ) : !buyerVerified ? (
+              <div className="stack" style={{ gap: 10 }}>
+                <p className="muted small" style={{ margin: 0 }}>
+                  {ar.notVerifiedBuyer}
+                </p>
+                <Link className="btn btn-primary btn-block" href="/verification">
+                  {ar.goVerify}
+                </Link>
+              </div>
+            ) : (
+              <form onSubmit={sendInquiry}>
+                {inquiryError && <ErrorState message={inquiryError} />}
+                <Field label={ar.inquiryMessage} hint={ar.inquiryHint}>
+                  <textarea
+                    required
+                    minLength={5}
+                    maxLength={500}
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
+                    disabled={sending}
+                  />
+                </Field>
+                <button type="submit" className="btn btn-primary btn-block" disabled={sending}>
+                  {sending ? ar.loading : ar.sendInquiry}
+                </button>
+              </form>
+            )}
+          </section>
+
+          <div className="panel-note small">
+            <strong style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+              <LockIcon width={16} height={16} />
+              {ar.pharmacyName} — {ar.exactAddress}
+            </strong>
+            {ar.inquiryCardHint}
           </div>
-        ) : user.is_blocked ? (
-          <ErrorState message={ar.blockedAccount} />
-        ) : isOwn ? (
-          <p className="muted">{ar.inquireOwnListing}</p>
-        ) : !buyerVerified ? (
-          <div className="stack">
-            <p className="muted">{ar.notVerifiedBuyer}</p>
-            <Link className="btn btn-primary" href="/verification">
-              {ar.goVerify}
-            </Link>
-          </div>
-        ) : (
-          <form onSubmit={sendInquiry}>
-            {inquiryError && <ErrorState message={inquiryError} />}
-            <Field label={ar.inquiryMessage} hint={ar.inquiryHint}>
-              <textarea
-                required
-                minLength={5}
-                maxLength={500}
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                disabled={sending}
-              />
-            </Field>
-            <button type="submit" className="btn btn-primary" disabled={sending}>
-              {sending ? ar.loading : ar.sendInquiry}
-            </button>
-          </form>
-        )}
-      </section>
+        </aside>
+      </div>
     </div>
   );
 }
