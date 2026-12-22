@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { IBM_Plex_Sans_Arabic } from "next/font/google";
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
+import ToastHost from "@/components/Toast";
 import { ar } from "@/lib/strings";
 import "./globals.css";
 
@@ -25,6 +26,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <Header />
         <main>{children}</main>
         <Footer />
+        <ToastHost />
       </body>
     </html>
   );

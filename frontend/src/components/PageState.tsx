@@ -1,4 +1,9 @@
 import type { ReactNode } from "react";
+import {
+  AlertIcon,
+  CheckCircleIcon,
+  InboxIcon,
+} from "@/components/Icons";
 import { ar } from "@/lib/strings";
 
 export function LoadingState({ text = ar.loading }: { text?: string }) {
@@ -37,21 +42,21 @@ export function SkeletonBlock({ lines = 3 }: { lines?: number }) {
 export function EmptyState({
   text = ar.empty,
   title,
-  icon = "✦",
+  icon,
   children,
 }: {
   text?: string;
   title?: string;
-  icon?: string;
+  icon?: ReactNode;
   children?: ReactNode;
 }) {
   return (
     <div className="empty">
       <span className="empty-icon" aria-hidden="true">
-        {icon}
+        {icon ?? <InboxIcon />}
       </span>
       {title && <span className="empty-title">{title}</span>}
-      <p style={{ margin: 0 }}>{text}</p>
+      <p>{text}</p>
       {children}
     </div>
   );
@@ -66,10 +71,8 @@ export function ErrorState({
 }) {
   return (
     <div className="alert alert-danger" role="alert">
-      <span className="alert-icon" aria-hidden="true">
-        {ar.errorIcon}
-      </span>
-      <div className="stack" style={{ gap: 8 }}>
+      <AlertIcon />
+      <div className="stack-sm" style={{ gap: 8 }}>
         <span>{message}</span>
         {onRetry && (
           <button type="button" className="btn btn-sm" onClick={onRetry}>
@@ -84,24 +87,27 @@ export function ErrorState({
 export function Notice({ children }: { children: ReactNode }) {
   return (
     <div className="alert alert-success" role="status">
-      <span className="alert-icon" aria-hidden="true">
-        ✓
-      </span>
+      <CheckCircleIcon />
       <div>{children}</div>
     </div>
   );
 }
 
+export type BadgeTone = "neutral" | "verified" | "cyan" | "danger" | "warn" | "success";
+
 export function StatusBadge({
   label,
+  tone = "neutral",
   accent = false,
   cyan = false,
 }: {
   label: string;
+  tone?: BadgeTone;
   accent?: boolean;
   cyan?: boolean;
 }) {
-  const cls = cyan ? " badge-cyan" : accent ? " badge-accent" : "";
+  const resolved: BadgeTone = cyan ? "cyan" : accent ? "verified" : tone;
+  const cls = resolved === "neutral" ? "" : ` badge-${resolved}`;
   return <span className={`badge${cls}`}>{label}</span>;
 }
 
@@ -109,16 +115,63 @@ export function Field({
   label,
   children,
   hint,
+  error,
+  htmlFor,
+  optional = false,
+  required = false,
 }: {
   label: string;
   children: ReactNode;
   hint?: string;
+  error?: string | null;
+  htmlFor?: string;
+  optional?: boolean;
+  required?: boolean;
 }) {
   return (
     <div className="field">
-      <label>{label}</label>
+      <label className="field-label" htmlFor={htmlFor}>
+        {label}
+        {required && (
+          <span className="req" aria-hidden="true">
+            *
+          </span>
+        )}
+        {optional && <span className="opt"> (اختياري)</span>}
+      </label>
       {children}
-      {hint && <span className="muted small">{hint}</span>}
+      {hint && !error && <p className="field-hint">{hint}</p>}
+      {error && (
+        <p className="field-error" role="alert">
+          <AlertIcon />
+          <span>{error}</span>
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function PageHeader({
+  title,
+  subtitle,
+  actions,
+  back,
+}: {
+  title: string;
+  subtitle?: string;
+  actions?: ReactNode;
+  back?: ReactNode;
+}) {
+  return (
+    <div className="stack-sm">
+      {back}
+      <div className="page-head">
+        <div>
+          <h1>{title}</h1>
+          {subtitle && <p>{subtitle}</p>}
+        </div>
+        {actions && <div className="page-actions">{actions}</div>}
+      </div>
     </div>
   );
 }
