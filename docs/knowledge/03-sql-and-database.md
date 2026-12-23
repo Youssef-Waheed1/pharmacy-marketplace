@@ -1,135 +1,154 @@
-# SQL & Database Essentials
+# 03 — SQL and Database: Postgres في عُهدة
 
-From the simplest idea to what you actually need for this project and interviews.
-
----
-
-## 1. Core Concepts
-
-- **Table** = entity (Listing, Inquiry, ...)
-- **Row** = one record
-- **Column** = field
-- **Primary Key** = unique identifier
-- **Foreign Key** = link between tables
-- **Index** = makes lookups faster (trade-off: slower writes)
+> مكتوب كحوار. كود ومصطلحات بالإنجليزي.
 
 ---
 
-## 2. Essential SQL You Must Know
+## الفصل 1: ليه Postgres؟
 
-```sql
--- Create
-CREATE TABLE listings (...);
+**المبتدئ:** ليه Postgres وليس SQLite؟
 
--- Insert
-INSERT INTO listings (city, price, status) VALUES ('Cairo', 1500000, 'pending');
+**المرشد:** لأن production needs concurrency + constraints + JSON. SQLite للتطوير فقط. Decision: PostgreSQL (من `docs/project-spec/00-project-overview.md`).
 
--- Read
-SELECT * FROM listings WHERE id = 1;
-SELECT * FROM inquiries WHERE status = 'approved' ORDER BY created_at;
+**المبتدئ:** وماذا نخزّن؟
 
--- Update
-UPDATE inquiries SET status = 'cancelled' WHERE id = 5;
-
--- Delete
-DELETE FROM inquiries WHERE id = 9;
-
--- Joins (very important)
-SELECT i.*, l.city
-FROM inquiries i
-JOIN listings l ON i.listing_id = l.id;
-```
-
-### Filtering & Aggregation
-- `WHERE`, `AND`, `OR`
-- `COUNT`, `SUM`, `AVG`
-- `GROUP BY`
-- `HAVING`
+**المرشد:** 8 جداول في `backend/app/models/`: users, verifications, listings, listing_private, listing_files, inquiries, viewings, deals, audit_logs. (انظر `backend/app/models/*.py`.)
 
 ---
 
-## 3. Relationships
+## الفصل 2: أين DB في الكود؟
 
-- **One-to-Many**: One listing → many inquiries
-- **Many-to-Many**: (less common at the beginning)
-- **One-to-One**
-
-In our project the most important is One-to-Many.
-
----
-
-## 4. Practical Topics for this Project
-
-- Why we use migrations (Alembic) instead of changing tables manually
-- Difference between SQLite (easy local) and PostgreSQL (production)
-- Basic indexing on foreign keys and frequently filtered columns
-- Soft delete vs hard delete (sometimes useful)
+- `backend/app/db/base.py` — `Base` (declarative base).
+- `backend/app/db/session.py` — `get_engine`, `get_session_factory`, `get_db`.
+- `backend/app/core/config.py` — `database_url` (env).
+- `backend/migrations/versions/` — Alembic.
+- Models: `backend/app/models/*.py`.
+- Indexes/constraints: في models (e.g., `uq_inquiries_one_active_per_buyer_and_listing`, `uq_deals_one_agreed_per_listing`).
 
 ---
 
-## 5. Common Interview Questions
+## الفصل 3: المفاهيم (what/why/where)
 
-1. What is a primary key vs foreign key?
-2. What is normalization? (basic idea)
-3. Difference between `WHERE` and `HAVING`?
-4. What is an index and when would you add one?
-5. Explain INNER JOIN vs LEFT JOIN
-6. How do you handle concurrent updates? (optimistic locking idea is enough)
-7. What is a transaction? (`BEGIN`, `COMMIT`, `ROLLBACK`)
+### 3.1 Separate sensitive table (ListingPrivate)
+
+**ماذا:** `listings` (public) vs `listing_private` (اسم، عنوان دقيق، phone, whatsapp).
+
+**لماذا:** "Public queries cannot leak it by accident" (DECISIONS). أي query على listings لا يجلب private.
+
+**أين:** `backend/app/models/listing.py` — class `Listing` and `ListingPrivate`. تعليق: "Public fields only. Never put the pharmacy name or exact address here".
+
+**من ينادي:** `listing_service.create_listing` ينشئ كلاهما. `reveal_service` يقرأ `ListingPrivate`.
+
+**بديل مرفوض:** نفس الجدول مع إخفاء في response. السبب: سهل leak بالغلط (SELECT *).
+
+**خطأ شائع:** JOIN accidental exposing. Fix: explicit columns.
+
+### 3.2 Partial unique indexes
+
+**ماذا:** index على `(listing_id, buyer_id)` where status in (pending, approved, blocked). يمنع duplicate active inquiry.
+
+**لماذا:** DB enforces rule, not only code. "One active inquiry per buyer per listing".
+
+**أين:** `backend/app/models/inquiry.py` (constraint name `uq_inquiries_one_active_per_buyer_and_listing`).
+
+**من ينادي:** Postgres at insert time → IntegrityError → service translates to AppError("DUPLICATE_INQUIRY", 409).
+
+**بديل مرفوض:** check-then-insert in code (race condition). Fix: DB constraint.
+
+**خطأ ش uncommon:** catching IntegrityError generically. Fix: inspect constraint name.
+
+### 3.3 One agreed deal per listing
+
+**ماذا:** `uq_deals_one_agreed_per_listing` on listing_id where status in (agreed, license_transfer, closed).
+
+**لماذا:** prevents two committed buyers.
+
+**أين:** `backend/app/models/deal.py`.
+
+**اختبار:** `backend/tests/test_deals.py::test_only_one_deal_per_listing_can_be_agreed_in_the_database`.
+
+### 3.4 Foreign keys & cascades
+
+**ماذا:** FKs linking inquiry→listing, deal→inquiry, listing_file→listing, audit→user (nullable).
+
+**لماذا:** referential integrity.
+
+**أين:** models.
+
+**خطأ شائع:** deleting user leaves audit dangling. Fix: nullable FK + actor_name snapshot (Task 2 change).
+
+### 3.5 Timestamps
+
+**ماذا:** `created_at`, `updated_at`, `revealed_at`, `reviewed_at`.
+
+**لماذا:** audit + ordering.
+
+**أين:** models. `revealed_at` first success only (no "revealed" status).
+
+### 3.6 Audit log (no contact values)
+
+**ماذا:** `audit_logs` table: actor_id (nullable), actor_name (snapshot), action, entity_type, entity_id, details (JSON), ip, created_at.
+
+**لماذا:** log attempts but never store contact. "The log must not become a side door".
+
+**أين:** `backend/app/models/audit.py`, `backend/app/services/audit.py` (`log_event`).
+
+**من ينادي:** services (reveal, listing, inquiry, etc.).
 
 ---
 
-## 6. What you should be able to explain from the project
+## الفصل 4: Migrations
 
-- Why each table exists
-- The relationships between tables
-- Why we chose certain column types
-- How migrations work in our setup
+**ماذا:** Alembic versioned changes.
 
----
+**أين:** `backend/migrations/versions/`. Examples:
+- `0001_baseline.py`
+- `57e3fe0df812_phase_1_schema.py`
+- `8a1c2d3e4f50_account_type.py` (account_type column)
+- `c3d4e5f6a7b8_audit_actor_name.py` (actor_name)
 
-## 7. From our code: Keeping Private Data in a Separate Table (Phase 1, step 4)
+**لماذا:** reproducible schema across dev/prod.
 
-**Files:** `backend/app/models/listing.py`, `backend/app/services/listing.py`, tests in `backend/tests/test_listings.py`
-
-- Public listing fields live in `listings`. The pharmacy name, exact address and contact live in `listing_private`, linked by `listing_id` as primary key and foreign key (one-to-one).
-- Public queries read only `listings`. They cannot leak a private column by mistake.
-- `GET /listings/{id}/private` is the only read path for private data. It allows the owner and Admin. Admin reads are written to `audit_logs`.
-- Admin actions change `status` (draft, pending, verified, rejected, suspended, sold, withdrawn). A verified listing that the seller edits goes back to `pending`.
-
-**Interview questions**
-1. Why put private fields in a separate table instead of a column with a flag?
-   - Answer: a normal query on the main table can never return them. Every read of private data must go through one explicit path.
-2. When a verified listing is edited, why does it return to pending?
-   - Answer: the Admin reviewed the old text and photos. New text has not been reviewed, so it must not stay public.
-3. How does the application stop a verified listing with an open deal from being withdrawn?
-   - Answer: the withdraw service checks for an open deal and returns 409. The rule lives in the service, not in the route or the frontend.
+**خطأ ش uncommon:** editing applied migration. Fix: new migration.
 
 ---
 
-## 8. From our code: Partial Unique Indexes (Phase 1, steps 10-11)
+## الفصل 5: Common mistakes
 
-**Files:** `backend/app/models/inquiry.py`, `backend/app/services/deal.py`, tests in `backend/tests/test_deals.py`
+1. **SELECT * on listings leaks nothing** because private is separate table — but still avoid.
+2. **Missing commit:** service must `db.commit()` after mutation.
+3. **Not refreshing:** `db.refresh(obj)` to get generated id/timestamps.
+4. **Race conditions:** rely on DB constraints, not code checks.
+5. **N+1:** use eager loading.
+6. **Timezone:** store UTC; convert in frontend.
 
-We need two "only one" rules that apply to some rows only:
+---
 
-- One active inquiry per buyer per listing: `UNIQUE (listing_id, buyer_id) WHERE status IN ('pending', 'approved', 'blocked')`.
-- One agreed deal per listing: `UNIQUE (listing_id) WHERE state IN ('agreed', 'license_transfer', 'closed')`.
+## الفصل 6: Interview Q&A
 
-In SQLAlchemy we declare them with `Index(..., unique=True, postgresql_where=text(...))`. The database enforces the rule, so two parallel requests cannot break it. The service still checks first and returns a clean 409 error.
+**Q1: ما هي normal forms ولماذا نفصل ListingPrivate؟**
+A: 3NF-ish. Separate table removes transitive dependency of sensitive data on public listing. Prevents accidental leak via public queries.
 
-Deal rules in `deal.py`:
-- `NEXT_STATE` maps each state to the next one only. A skip returns 409 `INVALID_TRANSITION`.
-- Moving to `agreed` cancels other open deals on the listing and withdraws their inquiries. Those buyers can send a new inquiry.
-- Moving to `closed` changes the listing to `sold` and rejects pending inquiries.
-- Transitions need the listing to be `verified`. A suspended or pending listing returns 409 `LISTING_FROZEN`.
+**Q2: ما هو partial unique index؟**
+A: Unique constraint only on subset of rows (e.g., active statuses). Allows multiple cancelled inquiries but one active per buyer/listing. Used for `uq_inquiries_one_active_per_buyer_and_listing`.
 
-**Interview questions**
-1. Why use a partial unique index instead of only a `SELECT` check in code?
-   - Answer: two requests can pass the `SELECT` at the same moment. The index makes the second write fail at the database level.
-2. Why does cancelling a deal set its inquiry to `withdrawn`?
-   - Answer: `withdrawn` is not in the active-inquiry index. It frees the buyer to send a new inquiry while keeping the old one in history.
-3. What is the difference between `agreed` and `closed`?
-   - Answer: `agreed` means the price and terms are accepted. `closed` means the license transfer is done; only then the listing becomes `sold`.
-```
+**Q3: как работают transactions в SQLAlchemy?**
+A: Session manages transaction. `db.commit()` persists; `db.rollback()` on error. `get_db` closes session in finally.
 
+**Q4: что такое N+1 и как избежать?**
+A: Querying related objects in loop triggers N queries. Fix: eager loading (`selectinload`/`joinedload`).
+
+**Q5: почему мы храним actor_name в audit log?**
+A: User deletion shouldn't erase audit history; snapshot name ensures log remains readable. (Task 2 change.)
+
+**Q6: как защитить от SQL injection?**
+A: ORM parameterized queries. Never string-concatenate SQL.
+
+---
+
+## الفصل 7: من أين نقرأ
+
+- `backend/app/models/*.py`
+- `backend/app/db/session.py`, `backend/app/db/base.py`
+- `backend/migrations/versions/*.py`
+- `backend/app/services/*.py` (commit/refresh usage)

@@ -4,7 +4,7 @@ This package helps you build a real, monetizable product while training the skil
 
 ## Project
 
-**Specialized marketplace for buying pharmacies (rental later) in Egypt.**
+**عُهدة (Ohda) — specialized marketplace for buying pharmacies (rental later) in Egypt.**
 
 Focus:
 - Verified listings

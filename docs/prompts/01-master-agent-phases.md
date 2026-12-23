@@ -45,13 +45,15 @@ MVP rules:
 - A phase is done only when its tests pass.
 - Before each feature ask me for my own design first, then compare it with yours. At the end of each phase give me one small change to code myself.
 
-Brand colors (dark theme; use these as design tokens, no hard-coded hex inside components):
-- Jet black #0B0B0C: main background
-- Smoke gray #8A8D93: secondary text and borders, on black only
-- Cherry red #C8102E: primary buttons with white text, and accents; never small red text on black
-- White #FFFFFF: main text
-- Errors must use an icon and a message, not red alone.
-- Contrast rules: use smoke gray only on black. Never use small cherry-red text on black.
+Brand: عُهدة (Ohda). Tagline: بيع وشراء بثقة.
+
+Brand colors (light theme; use these as design tokens, no hard-coded hex inside components):
+- Olive #4F5330: headings, header, primary buttons (bone text)
+- Bone #EEE7D7: page background and surfaces
+- Cyan #19D3E6: rare accent only on olive surfaces (verified badge dot, focus ring on dark) and as a fill with Ink text
+- Ink #1A1C10: body text and text on cyan
+- Never cyan text or thin cyan borders on bone. Never raw hex in components, no gradients or glow.
+- Errors must use an icon and a message, not color alone.
 
 Living knowledge files (you are allowed to update them):
 - Read project-spec/00-project-overview.md, ASSUMPTIONS.md and DECISIONS.md before each phase.

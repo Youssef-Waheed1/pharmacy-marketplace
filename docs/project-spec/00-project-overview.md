@@ -94,13 +94,18 @@ By the end of the foundation phases you should have:
 - Commission: record the agreement and its status only. No online payment.
 - Fake data only. No real launch before legal review (pharmacy law and Personal Data Protection Law 151/2020).
 
+## Brand
+
+- Name: عُهدة (Ohda).
+- Tagline: بيع وشراء بثقة.
+
 ## Brand Colors
 
-Dark theme:
+Light theme (owner request; see docs/DECISIONS.md):
 
-- Jet black `#0B0B0C`: main background
-- Smoke gray `#8A8D93`: secondary text and borders, on black only
-- Cherry red `#C8102E`: primary buttons with white text, and accents; never small red text on black
-- White `#FFFFFF`: main text
+- Olive `#4F5330`: primary background and main text
+- Bone `#EEE7D7`: surfaces and main background
+- Cyan `#19D3E6`: accents and primary buttons
+- Ink `#1A1C10`: dark text on light surfaces
 
-Errors must use an icon and a message, not red alone.
+Errors must use an icon and a message, not color alone.

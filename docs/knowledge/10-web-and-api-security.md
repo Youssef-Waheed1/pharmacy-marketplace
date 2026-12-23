@@ -1,193 +1,156 @@
-# Web & API Security Essentials
+# 10 — Web and API Security: security в عُهدة
 
-This is critical for the Pharmacy Marketplace because we handle:
-- Personal data of pharmacists
-- Financial documents and sales figures
-- Contact information that must stay hidden until the right moment
-- Legal documents
-
-Security is not an add-on. It is part of the product.
+> مكتوب كحوار. كود ومصطلحات بالإنجليزي. **لا تضعف قواعد الأمان.**
 
 ---
 
-## 1. Core Principles
+## Фصل 1: Security principles
 
-1. **Least Privilege** — every user and every part of the system should have only the permissions it needs
-2. **Defense in Depth** — multiple layers (auth, validation, access control, encryption, logging)
-3. **Never trust the client** — all important checks happen on the backend
-4. **Fail safely** — when something goes wrong, do not leak data
-5. **Sensitive data minimization** — don't store or expose what you don't need
+**المبتدئ:** каковы основные принципы?
+
+**المرشد:** Trust and data protection come first (docs/README.md). Backend enforces every rule; frontend only hides. "Frontend hiding is not security" (DECISIONS). Defense in depth: deps + services + DB constraints + audit.
 
 ---
 
-## 2. Authentication & Authorization
+## Фصل 2: Controls in code
 
-### Authentication (who are you?)
-- Use strong password hashing (bcrypt / argon2)
-- JWT or secure session cookies
-- Short-lived access tokens + refresh strategy when possible
-- Protect login against brute force (rate limiting)
+### 2.1 Auth (JWT)
 
-### Authorization (what are you allowed to do?)
-- Role-based access control (Seller, Buyer, Admin)
-- Object-level checks (a seller can only edit their own listings)
-- Never rely only on hiding buttons in the frontend
+**ماذا:** `create_access_token(user.id)` (HS256, 60 min). `decode_access_token`. Token in localStorage (`pm_token`).
 
-**Example of a dangerous mistake:**
-Frontend hides the "Edit" button, but the API still accepts the request if someone calls it directly.
+**أين:** `backend/app/core/security.py`, `frontend/src/lib/api.ts` (`getToken/setToken/clearToken`).
 
----
+**لماذا:** stateless auth. Short expiry.
 
-## 3. API Security Checklist
+**خطأ ش uncommon:** storing token in cookie without httpOnly → XSS. Here localStorage (acceptable for MVP, but XSS risk noted). Future: httpOnly cookie.
 
-| Topic | What to do |
-|-------|------------|
-| Input Validation | Validate everything with Pydantic / schema. Reject unexpected fields |
-| Output | Never return password hashes, internal IDs you don't need, or other users' private data |
-| Rate Limiting | Especially on login, interest requests, and search |
-| CORS | Configure strictly (only your frontend domain in production) |
-| HTTPS | Mandatory in production |
-| Error messages | Don't reveal stack traces or internal details to the client |
-| File uploads | Validate type and size. Store outside public root. Prefer signed URLs |
-| Pagination | Prevent expensive unbounded queries |
+### 2.2 Password hashing
 
----
+**ماذا:** bcrypt via `hash_password`/`verify_password`.
 
-## 4. Protecting Contact Data & Documents (Project Critical)
+**أين:** `backend/app/core/security.py`.
 
-This is one of the most important product + security features:
+**لماذا:** slow, salted. Never store plaintext.
 
-- Seller phone / WhatsApp must **not** be returned in normal listing APIs
-- Contact release rule (the only one): the buyer is verified as a pharmacist AND accepted the commission agreement AND the seller approved this buyer's specific request. Every reveal is logged; Admin can block.
-- Documents and photos can leak a phone, name or address: review them before buyers see them
-- Log every time contact data is revealed
-- Documents (sales reports, licenses, contracts) should have access control
-- Consider encryption at rest for highly sensitive files
-- Use signed temporary URLs instead of public permanent links when possible
+### 2.3 Contact data protection
 
-**Eval idea for later AI:**  
-One of the most important automated tests will be:  
-"Does the assistant ever reveal contact information before it is allowed?" → must be 100% pass.
+**ماذا:** `ListingPrivate` separate table; reveal only when all conditions met; logged.
 
----
+**أين:** `backend/app/models/listing.py`, `backend/app/services/reveal.py` (`_deny_reason`), `backend/app/services/audit.py`.
 
-## 5. Common Web Vulnerabilities (OWASP focused)
+**لماذا:** "Contact data in a separate ListingPrivate table" (DECISIONS).
 
-### 1. Broken Access Control
-Most dangerous in our case. Always check ownership and role on the server.
+### 2.4 File security
 
-### 2. Injection
-SQL injection → use ORM / parameterized queries (SQLAlchemy does this well).  
-Command injection → be careful with any system calls.
+**ماذا:** private storage, random names, magic-byte validation, size limit (5MB), metadata stripping for photos, authorized endpoint only.
 
-### 3. Cryptographic Failures
-- Hash passwords properly
-- Don't roll your own crypto
-- Use HTTPS
+**أين:** `backend/app/storage/private.py`, `backend/app/services/files.py`, `backend/app/services/listing_files.py`.
 
-### 4. Insecure Design
-Hiding contact only in the UI is insecure design.
+**لماذا:** sensitive files; metadata is a side door.
 
-### 5. Security Misconfiguration
-Default secrets, debug mode left on, open CORS, verbose errors.
+### 2.5 Contact pattern detection
 
-### 6. Vulnerable Components
-Keep dependencies updated. Don't ignore security advisories.
+**ماذا:** `assert_no_contact_details` checks phone, email, WhatsApp, links, Arabic digits, split digits.
 
-### 7. Identification & Authentication Failures
-Weak passwords, no rate limiting on login, long-lived tokens.
+**أين:** `backend/app/services/contact_check.py`.
 
-### 8. Software and Data Integrity
-Be careful with file uploads and supply chain.
+**لماذا:** catch leaks in free text before reaching other side.
 
-### 9. Security Logging & Monitoring
-Log authentication events, access to sensitive data, and admin actions.
+### 2.6 Permission enforcement
 
-### 10. SSRF / other advanced topics
-Less critical at the beginning, but good to know they exist.
+**ماذا:** `get_current_user` (401), `require_admin` (403). Services check ownership/verification.
+
+**أين:** `backend/app/api/deps.py`, services.
+
+### 2.7 Audit logging (no contact values)
+
+**ماذا:** log attempts (success/failure) with reason, never values.
+
+**أين:** `backend/app/services/audit.py` (`log_event`), `backend/app/models/audit.py`.
+
+### 2.8 Error safety
+
+**ماذا:** no stack traces, no input echo. Single format.
+
+**أين:** `backend/app/core/errors.py`.
+
+### 2.9 DB constraints
+
+**ماذا:** partial unique indexes prevent duplicates/races.
+
+**أين:** models.
+
+### 2.10 Admin-only audit
+
+**ماذا:** audit endpoints require admin.
+
+**أين:** `backend/app/api/routes/admin.py`.
 
 ---
 
-## 6. Practical Rules for Our FastAPI App
+## Фصل 3: Common attacks & mitigations
 
-- Every endpoint that returns listing details must respect verification + visibility rules
-- Use dependencies for `get_current_user` and role checks
-- Centralize permission logic (don't copy-paste if statements everywhere)
-- Secrets only in environment variables
-- Different config for local vs production
-- Add a basic security.txt / clear privacy thinking later
-
----
-
-## 7. Questions you should be able to answer
-
-1. What is the difference between Authentication and Authorization?
-2. Why is hiding a button in the frontend not enough?
-3. How do we prevent a buyer from seeing seller contact too early?
-4. What is rate limiting and where is it most needed?
-5. How should we store password hashes?
-6. What information should never appear in error responses?
-7. How would you safely serve a sensitive PDF (sales report)?
+1. **IDOR:** accessing other's inquiry. Fix: ownership checks in services (404 if not owner).
+2. **SQL injection:** ORM parameterized queries.
+3. **XSS:** React escapes by default; no `dangerouslySetInnerHTML` except head script (controlled).
+4. **CSRF:** JWT in header (not cookie) → no CSRF. Future cookie → CSRF token.
+5. **File upload abuse:** magic bytes + size + private storage.
+6. **Metadata leak:** strip EXIF.
+7. **Contact leak via free text:** pattern detection.
+8. **Brute force:** rate limiting (idea, not implemented) — Phase 3.
+9. **Token theft:** short expiry; clearToken on 401.
+10. **Audit side door:** no contact values in logs.
 
 ---
 
-## 8. Security Mindset for FDE
+## Фصل 4: Common mistakes
 
-When you sit with a real client later, one of the fastest ways to lose trust is a data leak or showing the wrong person private information.
-
-In this project we practice the same discipline early:
-> Protect contact data and documents as if real money and real licenses depend on it — because later they will.
-
----
-
-## 9. From our code: Authentication, Authorization, Private Files
-
-**Password hashing and JWT** — `backend/app/core/security.py`
-- Passwords are hashed with bcrypt. We never store or return the plain password.
-- The JWT stores only the user id (`sub`) and expiry. The role is read from the database on each request, so a role change takes effect immediately.
-- `verify_password` returns `False` on malformed hashes instead of crashing.
-
-**Dependencies** — `backend/app/api/deps.py`
-- `get_current_user` returns 401 when the token is missing or bad.
-- `require_admin` returns 403 for a normal user.
-- Ownership checks live in the service layer and raise a 404 when the user should not even know the record exists.
-
-**Private files** — `backend/app/storage/private.py`, `backend/app/services/files.py`
-- Files are stored under random names in a private folder, outside any public path.
-- File type comes from the first bytes (magic bytes), not from the client's file name or header.
-- Only an authorized route reads a file, and Admin reads are written to `audit_logs`.
-
-**Interview questions**
-1. Why do we store only the user id in the JWT and read the role from the database?
-   - Answer: a token cannot be changed by the server, so a revoked role would stay valid until the token expires. Reading the role from the database makes blocks and role changes take effect at once.
-2. Why check the file type from magic bytes instead of the `Content-Type` header?
-   - Answer: the client controls the header. Magic bytes show what the file really is.
-3. How do we stop a user from downloading another user's proof?
-   - Answer: the route loads the row and compares `verification.user_id` with the current user. A mismatch returns 404, and Admin downloads are logged.
+1. Trusting frontend checks alone.
+2. Using filename for type detection.
+3. Public storage for sensitive files.
+4. Logging contact values.
+5. Echoing input in errors.
+6. Leaking private fields via wrong response_model.
+7. Sharing DB session across threads.
 
 ---
 
-## 10. From our code: The Contact Release Rule (Phase 1, steps 8-9)
+## Фصل 5: Interview Q&A
 
-**Files:** `backend/app/services/reveal.py`, `backend/app/services/inquiry.py`, tests in `backend/tests/test_reveal.py`
+**Q1: как вы защищаете чувствительные данные?**
+A: Separate table/storage, live checks, audit without values, backend enforcement, DB constraints.
 
-- The buyer calls `POST /inquiries/{id}/contact`. The service checks at call time:
-  1. the inquiry is approved;
-  2. the buyer is not blocked and is still a verified buyer;
-  3. the commission agreement is accepted;
-  4. the listing is verified and not suspended;
-  5. the inquiry's deal exists and is not cancelled.
-- If one check fails, the answer is 403 `REVEAL_NOT_ALLOWED` with a generic message. The reason goes to the audit log only.
-- Every attempt is logged: `reveal.succeeded` or `reveal.failed` with the reason. The log never stores the phone or address.
-- `revealed_at` is set on the first success. The log keeps every later success too.
-- If the requester is not the buyer of the inquiry, the answer is 404. This hides whether the inquiry exists.
+**Q2: что такое IDOR и как предотвратить?**
+A: Insecure Direct Object Reference. Fix: ownership checks, return 404 (not 403) to avoid revealing existence.
 
-**Interview questions**
-1. Why do we re-check every condition on each call and not store one "allowed" flag?
-   - Answer: a block, a revocation, a suspension or a cancelled deal can happen after approval. A stored flag would be out of date.
-2. Why is the failed-reveal reason only in the audit log?
-   - Answer: the buyer needs to know "not allowed", not which exact check failed. Admin needs the detail for support.
-3. Why does a failed reveal still write a log row?
-   - Answer: repeated failed attempts are a signal of abuse. Admin can see them and block the buyer.
-```
+**Q3: почему JWT в localStorage — риск?**
+A: XSS can steal token. Mitigation: short expiry, CSP, future httpOnly cookie.
 
+**Q4: как защитить upload?**
+A: Magic bytes, size limit, private storage, random names, metadata stripping, authorized serving.
+
+**Q5: что такое defense in depth?**
+A: Multiple layers: deps, services, DB constraints, audit.
+
+**Q6: почему backend enforces, not frontend?**
+A: Frontend is bypassable; backend is trust boundary.
+
+**Q7: как логировать безопасно?**
+A: Log attempts + reasons, never values. Admin-only access.
+
+---
+
+## Фصل 6: من أين نقرأ
+
+- `backend/app/core/security.py`
+- `backend/app/core/errors.py`
+- `backend/app/api/deps.py`
+- `backend/app/models/listing.py`
+- `backend/app/services/reveal.py`
+- `backend/app/services/contact_check.py`
+- `backend/app/services/files.py`
+- `backend/app/services/listing_files.py`
+- `backend/app/storage/private.py`
+- `backend/app/services/audit.py`
+- `backend/app/models/audit.py`
+- `frontend/src/lib/api.ts`

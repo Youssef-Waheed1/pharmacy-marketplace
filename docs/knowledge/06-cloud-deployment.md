@@ -1,63 +1,103 @@
-# Cloud Deployment Basics
+# 06 — Cloud Deployment: نشر عُهدة
 
-You don't need to be a DevOps expert. You need to be able to put a working link in front of someone.
-
----
-
-## 1. What "deployed" means
-
-- Code is running on a server you don't own
-- Has a public URL
-- Database is also accessible from that server
-- Environment variables are set (secrets not in code)
+> مكتوب كحوار. كود ومصطلحات بالإنجليزي.
 
 ---
 
-## 2. Friendly Free / Cheap Options
+## Фصل 1: Status
 
-| Platform   | Good for          | Notes |
-|------------|-------------------|-------|
-| Railway    | Backend + DB      | Very beginner friendly |
-| Render     | Backend + Frontend| Free tier available |
-| Vercel     | Frontend (Next.js)| Excellent |
-| Fly.io     | Full apps         | Good performance |
-| Supabase   | Postgres + Auth   | Great free DB |
+**المبتدئ:** هل المشروع منشور؟
+
+**المرشد:** Phase 4 (Deployment) not done yet (per PROJECT-STORY). Dev: backend 127.0.0.1:8000, frontend 127.0.0.1:3000. Production not deployed. "Fake data only. No real launch before legal review."
 
 ---
 
-## 3. Core Concepts
+## Фصل 2: أين config في الكود
 
-- **Environment Variables**: `DATABASE_URL`, `SECRET_KEY`, `FRONTEND_URL`...
-- **Build vs Runtime**
-- **Health Checks**
-- **Logs**: how to see why something crashed
-- **One-off commands** (migrations)
-
----
-
-## 4. Typical Deployment Steps
-
-1. Push code to GitHub
-2. Connect the platform to the repo
-3. Set environment variables
-4. Run migrations
-5. Deploy
-6. Test the public URL
+- `frontend/next.config.ts` — rewrite `/api/backend` → `process.env.BACKEND_URL || "http://127.0.0.1:8000"`.
+- `backend/app/core/config.py` — `Settings` from env (`database_url`, `jwt_secret_key`, etc.).
+- `backend/alembic.ini` — migrations.
+- `backend/pyproject.toml` — deps.
+- `frontend/package.json` — scripts (dev, build, start).
 
 ---
 
-## 5. What you should be able to explain
+## Фصل 3: Мفاهيم
 
-- How the frontend talks to the backend in production (CORS)
-- Where secrets live
-- How you run database migrations in production
-- What you would do if the app goes down
+### 3.1 Environment variables
+
+**ماذا:** `BACKEND_URL`, `DATABASE_URL`, `JWT_SECRET_KEY`, `STORAGE_DIR`.
+
+**لماذا:** secrets not in code.
+
+**أين:** `backend/app/core/config.py` (pydantic-settings), `frontend/next.config.ts`.
+
+**خطأ ش uncommon:** committing `.env`. Fix: `.gitignore`.
+
+### 3.2 Migrations in production
+
+**ماذا:** `alembic upgrade head` before start.
+
+**أين:** `backend/migrations/versions/`.
+
+**خطأ ش uncommon:** forgetting → schema mismatch.
+
+### 3.3 CORS
+
+**ماذا:** allow frontend origin. (FastAPI CORS middleware.)
+
+**أين:** `backend/app/main.py` (if configured).
+
+### 3.4 Static files / storage
+
+**ماذا:** private storage dir (`backend/storage/`) not committed; in prod use volume or S3.
+
+**أين:** `backend/app/storage/private.py`.
+
+**خطأ ش uncommon:** ephemeral filesystem loses files. Fix: persistent volume.
+
+### 3.5 Build
+
+**ماذا:** `npm run build` (Next.js). Backend: `uvicorn app.main:app`.
+
+**أين:** `frontend/package.json`, `backend/pyproject.toml`.
 
 ---
 
-## Project Goal
+## Фصل 4: Common mistakes
 
-By the end of Phase 4 you should have a link you can send to anyone:
-`https://your-pharmacy-app.up.railway.app` (or similar)
-```
+1. Hardcoded URLs. Fix: env vars.
+2. Missing migrations. Fix: run in deploy script.
+3. Exposing `.env`. Fix: `.gitignore`.
+4. No health check. Fix: `/health` route.
+5. Debug mode in prod. Fix: `create_app` disables docs in prod.
 
+---
+
+## Фصل 5: Interview Q&A
+
+**Q1: как развернуть full-stack приложение?**
+A: Separate backend (uvicorn) + frontend (Next.js) + Postgres. Env vars for config. Migrations on deploy. Reverse proxy/rewrite for API.
+
+**Q2: почему разделять frontend и backend?**
+A: Independent scaling, security (backend not exposed directly), Next.js handles SSR/rewrites.
+
+**Q3: как управлять секретами?**
+A: Env vars, never in code/git. Use platform secret management.
+
+**Q4: что такое health check?**
+A: `/health` endpoint for load balancer to know app is alive.
+
+**Q5: как мигрировать БД в проде?**
+A: Run `alembic upgrade head` before app start (in deploy script or init container).
+
+---
+
+## Фصل 6: من أين نقرأ
+
+- `frontend/next.config.ts`
+- `backend/app/core/config.py`
+- `backend/app/main.py`
+- `backend/alembic.ini`
+- `backend/migrations/versions/`
+- `frontend/package.json`

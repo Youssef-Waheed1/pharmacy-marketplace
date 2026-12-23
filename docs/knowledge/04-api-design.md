@@ -1,129 +1,136 @@
-# API Design, Errors, Limits & Resilience
+# 04 — API Design: как устроен API عُهدة
 
-This is one of the most important skills for FDE work. Clients care about systems that don't break silently.
-
----
-
-## 1. What makes a good API
-
-- Predictable URLs
-- Correct HTTP methods (`GET`, `POST`, `PUT`/`PATCH`, `DELETE`)
-- Consistent response shape
-- Clear error messages
-- Proper status codes
-- Validation of all inputs
+> مكتوب كحوار. كود ومصطلحات بالإنجليزي.
 
 ---
 
-## 2. HTTP Status Codes you should actually use
+## الفصل 1: Philosophy
 
-| Code | Meaning | When |
-|------|---------|------|
-| 200 | OK | Successful GET/PUT |
-| 201 | Created | Successful POST |
-| 204 | No Content | Successful DELETE |
-| 400 | Bad Request | Validation error |
-| 401 | Unauthorized | Not logged in |
-| 403 | Forbidden | Logged in but not allowed |
-| 404 | Not Found | Resource doesn't exist |
-| 409 | Conflict | e.g. approving an already closed request |
-| 422 | Unprocessable Entity | Semantic validation error |
-| 429 | Too Many Requests | Rate limiting |
-| 500 | Internal Server Error | Unexpected bug |
+**المبتدئ:** как структурирован API?
+
+**المرشد:** REST-ish. Resources: `/auth`, `/listings`, `/inquiries`, `/viewings`, `/deals`, `/verifications`, `/admin`. Routes thin; logic in services. Decision: "Backend enforces every permission rule; frontend only hides".
 
 ---
 
-## 3. Consistent Error Format (Recommended)
+## الفصل 2: أين API в коде
 
-```json
-{
-  "detail": "Human readable message",
-  "code": "INQUIRY_CONFLICT",
-  "field": "listing_id"   // optional
-}
-```
-
-Or the FastAPI default style — just be consistent.
+- `backend/app/api/routes/*.py` — 9 files: `auth.py`, `verifications.py`, `listings.py`, `listing_files.py`, `inquiries.py`, `viewings.py`, `deals.py`, `admin.py`, `health.py`.
+- `backend/app/api/deps.py` — auth deps.
+- Frontend client: `frontend/src/lib/api.ts` — `api<T>()`, `downloadBlob()`, token storage (`pm_token`).
+- Rewrite: `frontend/next.config.ts` — `/api/backend/:path*` → backend.
 
 ---
 
-## 4. Important Topics
+## الفصل 3: المفاهيم
 
-### Validation
-- Never trust the client
-- Use Pydantic for request bodies
-- Validate dates, phone numbers, enums, etc.
+### 3.1 Thin routes
 
-### Pagination
-- For any list that can grow (`/listings?page=1&size=20`)
-- Return total count when useful
+**ماذا:** route يأخذ payload، ينادي service، يرجع response.
 
-### Idempotency (basic idea)
-- Making the same request twice should not create two inquiries
+**أين:** `backend/app/api/routes/listings.py::create_listing`.
 
-### Rate Limiting
-- Basic protection against abuse
-- Even simple in-memory or Redis-based is good to know
+**لماذا:** testability + reuse (AI calls same services).
 
-### Logging
-- Log errors with context
-- Don't log sensitive data (passwords, full tokens)
+**خطأ ش uncommon:** business logic in route → hard to test.
+
+### 3.2 Auth dependencies
+
+**ماذا:** `get_current_user` (401 if no valid token), `require_admin` (403 if not admin), `get_optional_user`.
+
+**أين:** `backend/app/api/deps.py`.
+
+**من ينادي:** route parameters.
+
+### 3.3 Error format
+
+**ماذا:** `{error: {code, message, details}}`. No stack traces, no input echo.
+
+**أين:** `backend/app/core/errors.py` + `register_error_handlers` in `backend/app/main.py`.
+
+**لماذا:** consistent frontend handling (`errorMessage` in `frontend/src/lib/api.ts`).
+
+**بديل مرفوض:** default FastAPI errors (different shape).
+
+### 3.4 response_model
+
+**ماذا:** Pydantic schema for output. Filters fields.
+
+**أين:** `@router.get("/listings/{id}", response_model=ListingPublic)`.
+
+**لماذا:** prevents leak.
+
+### 3.5 Contact release rule (single endpoint)
+
+**ماذا:** one endpoint `POST /inquiries/{id}/contact`. Checks live.
+
+**أين:** `backend/app/api/routes/inquiries.py::reveal_contact` → `services/reveal.py::reveal_contact`.
+
+**لماذا:** "One reveal endpoint; checks at call time" (DECISIONS).
+
+### 3.6 Pagination
+
+**ماذا:** `page`, `size` query params. `Pagination` schema.
+
+**أين:** `listings.py` (`list_public_listings`), `inquiries.py`.
+
+### 3.7 File upload (multipart)
+
+**ماذا:** `FormData` + `UploadFile`. `validate_file` checks magic bytes + size.
+
+**أين:** `listing_files.py` routes, `services/files.py`, `services/listing_files.py`.
 
 ---
 
-## 5. Failure Scenarios you should think about
+## الفصل 4: Frontend API client
 
-- Database is down
-- Invalid JWT
-- Two buyers requesting the same viewing slot
-- Frontend sends wrong types
-- Very large payloads
-- Network timeouts
+**ماذا:** `api<T>(path, options)` in `frontend/src/lib/api.ts`.
 
----
+**لماذا:** centralizes token, error parsing, base URL.
 
-## 6. Interview-style Questions
+**أين:** all pages call `api(...)`.
 
-1. How do you design error responses?
-2. What's the difference between 401 and 403?
-3. How do you handle validation errors?
-4. How would you prevent duplicate inquiries?
-5. What is idempotency and why does it matter?
-6. How do you version an API?
+**Ошибки:** `ApiError` with `.code`, `.message`, `.details`.
+
+**downloadBlob:** for file downloads (verification file).
 
 ---
 
-## Project Rule
+## الفصل 5: Common mistakes
 
-In our FastAPI app we want:
-- One clear error format
-- Proper status codes
-- Validation on every endpoint
-- Health check endpoint (`/health`)
+1. Calling backend directly (bypassing rewrite) → CORS issues. Fix: use `/api/backend`.
+2. Forgetting `auth: false` for public endpoints → sends token unnecessarily (not harmful but noisy).
+3. Not handling 401 → stale token. Fix: `clearToken` + redirect.
+4. Exposing private fields via wrong response_model.
+5. Using GET for state-changing actions. Fix: POST.
 
 ---
 
-## From our code: One Error Format (Phase 1, step 1-3)
+## الفصل 6: Interview Q&A
 
-**Files:** `backend/app/core/errors.py`, `backend/app/core/errors.py` handlers, tests in `backend/tests/test_errors.py`
+**Q1: как спроектировать REST API для чувствительных данных?**
+A: Separate public/private schemas, response_model filtering, single reveal endpoint with live checks, audit logging.
 
-Every error response has the same shape:
+**Q2: почему thin routes?**
+A: Testability, reuse by AI/other callers, single source of business logic.
 
-```json
-{"error": {"code": "NOT_FOUND", "message": "Not found", "details": []}}
-```
+**Q3: как обрабатывать ошибки единообразно?**
+A: Custom AppError + global handler → `{error:{code,message,details}}`. Frontend parses consistently.
 
-- Routes raise `AppError(code, message, status_code)`. Handlers turn it into this shape.
-- `RequestValidationError` becomes 422 `VALIDATION_ERROR`. `details` holds `field`, `message` and `type`. We never echo the input value back.
-- Unknown routes get 404 `NOT_FOUND`. Unexpected errors get 500 `INTERNAL_ERROR` with a fixed message. The traceback goes to the server log only.
-- Tests check the shape, status code and that secret text does not appear in the response.
+**Q4: как защитить upload?**
+A: Magic bytes (not filename), size limit, private storage, random names, metadata stripping for photos.
 
-**Interview questions**
-1. Why is a fixed error format useful for the frontend?
-   - Answer: one parser handles every error: read `code`, show `message`, mark `details[].field` on the form.
-2. Why do we not return the invalid input value in the error details?
-   - Answer: the input can hold a password or contact data. Echoing it would put that data into logs and responses.
-3. Why does the login error say the same thing for a wrong email and a wrong password?
-   - Answer: a different message tells an attacker which emails are registered.
-```
+**Q5: что такое idempotency и где она нужна?**
+A: Repeated request same result. Our duplicate inquiry constraint enforces idempotency-ish (409 on duplicate).
 
+**Q6: как version API?**
+A: Not versioned yet (MVP). Could add `/v1` prefix later.
+
+---
+
+## Фصل 7: من أين نقرأ
+
+- `backend/app/api/routes/*.py`
+- `backend/app/api/deps.py`
+- `backend/app/core/errors.py`
+- `frontend/src/lib/api.ts`
+- `frontend/next.config.ts`

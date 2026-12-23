@@ -1,97 +1,91 @@
-# Git Essentials
+# 02 — Git Essentials: كيف ندير كود عُهدة
 
-You don't need to be a Git expert. You need to be comfortable and not break things.
-
----
-
-## Daily Commands You Will Actually Use
-
-```bash
-git status
-git add .
-git add <file>
-git commit -m "clear message"
-git push
-git pull
-git log --oneline
-git diff
-git branch
-git checkout -b feature/name
-git checkout main
-git merge feature/name
-```
+> مكتوب كحوار بين **المرشد** و**المبتدئ**. كود ومصطلحات بالإنجليزي، شرح بالمصري.
 
 ---
 
-## Mental Model
+## الفصل 1: ليه Git مهم هنا؟
 
-- **Working Directory** → files you see
-- **Staging Area** (`git add`) → what will go into the next commit
-- **Repository** → history of commits
+**المبتدئ:** ماذا أحتاج من Git لهذا المشروع؟
 
----
+**المرشد:** Commit after each step (per user request). Branches maybe. History shows phases: Phase 1 commit `dfbe69e`, Phase 2 prep `f3e7e59`, etc. (من `docs/PROJECT-STORY.md`).
 
-## Good Commit Messages (Simple Rules)
+**المبتدئ:** ما هي الفروع؟
 
-- Use present tense or clear past: "Add inquiry creation endpoint"
-- Be specific
-- Avoid "update" or "fix" alone
-
-Examples:
-- `Add listing model and CRUD endpoints`
-- `Fix validation error on viewing date`
-- `Prepare AI module structure`
+**المرشد:** `main` (production). Feature branches optional. Commit messages: 1-2 sentences + Freebuff footer.
 
 ---
 
-## Branching (Simple Workflow)
+## الفصل 2: أين Git في المشروع؟
 
-1. `main` → always working and deployable
-2. Create a branch for each feature: `git checkout -b feature/inquiries`
-3. Work → commit → push
-4. Merge back to `main` when ready
-
----
-
-## Things that scare beginners (and how to handle them)
-
-| Situation                    | What to do |
-|-----------------------------|----------|
-| Committed to the wrong branch | Don't panic. Ask the agent how to move the commits |
-| Want to undo last commit (not pushed) | `git reset --soft HEAD~1` |
-| Want to discard local changes | `git checkout -- <file>` or `git restore` |
-| Merge conflict               | Open the files, resolve markers, then `git add` + commit |
+- `.git/` (root of repo)
+- `.gitignore` (ignores `backend/storage/`, `.env`, `frontend/.next/`, `frontend/scratchpad/` maybe)
+- Commits: monorepo (backend+frontend+docs together).
 
 ---
 
-## What you should understand for interviews
+## الفصل 3: المفاهيم
 
-- Difference between `git pull` and `git fetch`
-- What is a merge conflict and how do you resolve it?
-- What does `git rebase` do vs `merge`? (basic idea is enough)
-- Why we use branches
+### 3.1 Staging (`git add`)
+
+**ماذا:** choose files to commit.
+**أين:** always stage only changed files of this step. Do not commit `scratchpad/` (user request: "Do not commit scratchpad").
+
+**خطأ شائع:** `git add -A` includes secrets/scratchpad. Fix: explicit paths.
+
+### 3.2 Commit messages
+
+**ماذا:** "why" not "what". Example: "Part 3: rename to عُهدة, per-page metadata, Condensation hero".
+
+**أين:** commits recorded in `docs/PROJECT-STORY.md` with hashes.
+
+### 3.3 Diff & log
+
+**ماذا:** `git diff`, `git log --oneline`.
+
+**لماذا:** review before commit. User said "Run git diff and git log" before committing.
+
+### 3.4 Branching
+
+**ماذا:** `git checkout -b feature/x`. Not heavily used here (single dev).
+
+### 3.5 Merge vs rebase
+
+**ماذا:** merge keeps history; rebase rewrites. For solo project, either fine. Use merge to be safe.
 
 ---
 
-## Project Rule
+## الفصل 4: Common mistakes
 
-After every meaningful phase:
-```bash
-git add .
-git commit -m "Phase X: short description"
-git push
-```
+1. Committing `.env` (secrets). Fix: `.gitignore`.
+2. Committing `frontend/.next/` or `node_modules/`. Fix: `.gitignore`.
+3. Committing scratchpad (user said don't). Fix: don't `git add frontend/scratchpad/`.
+4. Empty commits. Avoid.
+5. Force push to main. Avoid (user said don't push unless asked).
 
-Keep history clean. It shows professionalism.
+---
 
-## From our code: One Commit per Step (Phase 1)
+## الفصل 5: Interview Q&A
 
-We committed once per Phase 1 step: `git add <files of the step>` then `git commit -m "Phase 1 step N: short description"`. Each commit message says what changed and why in one line. `git log --oneline` shows the build story: skeleton → auth → verification → listings → files → workflow → buyer proof → inquiries → reveal → viewings → deals → end-to-end.
+**Q1: ما الفرق بين git merge و git rebase؟**
+A: merge creates merge commit preserving both histories; rebase replays commits on top of target, linear history. Rebase rewrites history (avoid on shared branches).
 
-**Interview questions**
-1. Why commit small steps instead of one big commit?
-   - Answer: a small commit is easy to review and easy to undo. If one rule breaks, `git log` finds the change fast.
-2. What should a commit message contain?
-   - Answer: a short action and the reason: "Phase 1 step 9: reveal endpoint, audit log, reveal tests".
-```
+**Q2: ما هو staging area؟**
+A: Intermediate area between working tree and repository. `git add` stages; `git commit` saves.
 
+**Q3: كيف تتراجع عن commit؟**
+A: `git revert <hash>` (safe, new commit) vs `git reset` (rewrites history). For pushed commits use revert.
+
+**Q4: ما هي .gitignore؟**
+A: File listing patterns Git should ignore (secrets, build artifacts, node_modules).
+
+**Q5: كيف ترى من غيّر سطر معين؟**
+A: `git blame <file>`.
+
+---
+
+## الفصل 6: من أين نقرأ
+
+- `.gitignore`
+- `docs/PROJECT-STORY.md` (commit history references)
+- Commit messages in `git log`

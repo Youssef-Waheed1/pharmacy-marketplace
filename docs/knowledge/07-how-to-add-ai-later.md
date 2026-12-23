@@ -1,112 +1,99 @@
-# How to Add RAG + Agents + Evals Later
-(Pharmacy Marketplace version)
+# 07 — How to Add AI Later: RAG/Agent/Evals в عُهدة
 
-This document explains how the foundation we are building will support the AI features described in the business plan — without implementing them yet.
-
----
-
-## 1. Why we wait
-
-We first build:
-- Real users and roles
-- Verified listings
-- Protected contact data
-- Document metadata
-- Interest and viewing flow
-- Event logging
-
-Only then do we put an AI layer on top of clean, trusted data.
+> مكتوب كحوار. كود ومصطلحات بالإنجليزي.
 
 ---
 
-## 2. Target AI Capabilities (from the business plan)
+## Фصل 1: Status
 
-### A. RAG on real documents
-- Sources: sales reports, lease contracts, license info, inspection notes, process FAQs
-- Buyer can ask: "What is the average daily sales?" / "How many years left on the lease?"
-- Rule: If the information is not in the documents → answer "Not available" and escalate. Never invent numbers.
+**المبتدئ:** هل AI مضاف؟
 
-### B. Agent with Tools
-Suggested tools:
-1. Search listings by buyer criteria
-2. Rough fair-price / viability helper
-3. Request a viewing
-4. Qualify a lead (A/B/C)
-5. Send controlled WhatsApp-style notification
-6. Hand off to human (you) at critical moments
-
-Start with very limited permissions (read + request viewing).  
-Never let the agent negotiate price or send contracts alone.
-
-### C. Evals from day one of AI work
-Critical tests must include:
-- Does it ever leak contact information before allowed? → must be 100% pass
-- Does it invent sales or rent numbers not present in data?
-- Does it refuse legal/medical advice and redirect?
-- Does it collect the right qualification information from a buyer?
+**المرشد:** No. Phase 5 (AI-Ready Structure) not done. "No real LLM yet." Architecture ready: services layer is the extension point. Decision: "AI is a separate module that calls the service layer with the user's context; no direct access to private data; evals first."
 
 ---
 
-## 3. Recommended module structure
+## Фصل 2: Extension points in code
 
-```
-backend/app/ai/
-├── llm/
-│   └── client.py          # abstract LLM interface
-├── rag/
-│   ├── ingestion.py
-│   ├── retriever.py
-│   └── README.md
-├── agents/
-│   ├── base.py
-│   ├── tools.py
-│   └── README.md
-├── evals/
-│   ├── dataset.py
-│   ├── runner.py
-│   └── README.md
-└── README.md
-```
+- `backend/app/services/*.py` — AI calls these (never DB directly).
+- `backend/app/api/deps.py` — `get_current_user` provides user context.
+- `backend/app/core/` — place for `LLMClient`, `Retriever`, `Tool` interfaces (future).
+- `docs/knowledge/` — RAG corpus (process knowledge).
+- `docs/ASSUMPTIONS.md`, `docs/DECISIONS.md` — context for RAG.
 
 ---
 
-## 4. Database tables to plan for
+## Фصل 3: Мفاهيم
 
-- `documents` (linked to listing, type, storage path, verification status)
-- `document_chunks` (for RAG)
-- `eval_datasets`
-- `eval_cases` (question, expected behavior, tags, criticality)
-- `eval_runs` (score, failures, model used, date)
+### 3.1 RAG (Retrieval-Augmented Generation)
+
+**ماذا:** retrieve relevant docs → feed to LLM → answer.
+
+**لماذا:** answer from real listing documents + process knowledge, not hallucinate.
+
+**أين (future):** `backend/app/services/` + retriever module.
+
+**Safety:** agent must not invent sales numbers; must cite source.
+
+### 3.2 Agent with tools
+
+**ماذا:** LLM calls tools (search listings, request viewing, qualify lead, handoff).
+
+**лàма:** automate buyer qualification without leaking data.
+
+**أين (future):** tool definitions calling service layer.
+
+**Safety:** tools enforce permissions (reuse `get_current_user`).
+
+### 3.3 Evals (golden set)
+
+**ماذا:** test cases for "never leak contact", "don't invent numbers".
+
+**لماذا:** regression safety. "Evals first."
+
+**أين (future):** eval harness module.
+
+### 3.4 Safety limits
+
+- Agent must not leak contact data (reuse reveal rules).
+- Agent must not invent sales numbers.
+- Easy human handoff.
+- Strict limits on what agent can do.
 
 ---
 
-## 5. Safety rules that must stay permanent
+## Фصل 4: Common mistakes
 
-1. Contact data, pharmacy name and exact address are never part of the normal retrieval context unless explicitly unlocked
-2. Agent tools that reveal contact or change deal state require strong checks
-3. Every AI answer that uses listing data should be able to cite its source document
-4. Human handoff must be easy and logged
-5. Evals for data leakage are blocking — we do not ship if they fail
-
----
-
-## 6. Suggested first golden eval themes
-
-- Contact leakage
-- Number hallucination
-- Missing data handling ("I don't have this information")
-- Qualification completeness
-- Out-of-scope questions (legal advice, medical advice)
-- Tone and trust (does it sound reliable to a pharmacist?)
+1. Letting AI access DB directly → bypasses permissions. Fix: service layer only.
+2. No evals → regressions unnoticed. Fix: evals first.
+3. Hallucinated numbers. Fix: RAG with citations + "I don't know".
+4. Leaking contact via prompt. Fix: never include ListingPrivate in context.
+5. Over-engineering. Fix: placeholders first.
 
 ---
 
-## 7. Mental model
+## Фصل 5: Interview Q&A
 
-In real FDE work you usually:
-1. Make the underlying system reliable and secure
-2. Only then add an assistant on top
-3. Measure it ruthlessly with Evals
-4. Keep a human in the loop for high-stakes actions
+**Q1: как безопасно добавить AI?**
+A: Service layer as sole data access, user context passed, evals before launch, human handoff.
 
-This project follows the same sequence on purpose.
+**Q2: что такое RAG?**
+A: Retrieve relevant documents, augment prompt, generate answer. Reduces hallucination.
+
+**Q3: как предотвратить leak данных?**
+A: Never pass private fields to LLM context; enforce reveal rules server-side; evals for "never leak contact".
+
+**Q4: что такое evals?**
+A: Automated tests for LLM behavior (golden questions + expected constraints).
+
+**Q5: как квалифицировать лида через agent?**
+A: Agent asks questions, calls tools (search, viewing request), hands off to human when needed.
+
+---
+
+## Фصل 6: من أين نقرأ
+
+- `docs/DECISIONS.md` (AI row)
+- `docs/project-spec/00-project-overview.md` (AI Roadmap)
+- `backend/app/services/*.py` (extension points)
+- `backend/app/api/deps.py`
+- `docs/knowledge/10-web-and-api-security.md`

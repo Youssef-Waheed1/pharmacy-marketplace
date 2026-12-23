@@ -31,3 +31,5 @@
 | 2026-12-22 | Every edit of a verified listing is a material edit (back to pending, open deals frozen) | Safest simple rule until the material-edit question is answered (ASSUMPTIONS #6) |
 | 2026-12-22 | One active inquiry per buyer per listing: partial unique index on (listing_id, buyer_id) where status is pending, approved or blocked | Database enforces the rule, not only code |
 | 2026-12-22 | Cancelling a deal sets its inquiry to withdrawn; closing a deal sets the listing to sold and rejects pending inquiries | Frees the buyer to send a new inquiry after an auto-cancel; ends open inquiries on sold listings |
+| 2026-12-23 | Brand name is عُهدة (Ohda); tagline "بيع وشراء بثقة" | Owner choice; shown in header, footer, login and metadata. |
+| 2026-12-23 | Hero animation: ThreeUI Condensation (MIT, Canvas 2D), very subtle, behind content, olive/bone/cyan recolor, lazy-loaded on landing only, static fallback for reduced motion and weak devices, pauses off screen | Adds a living background without layout shift or heavy assets; no Pro or remote assets. |
