@@ -17,6 +17,14 @@ const arabic = IBM_Plex_Sans_Arabic({
 export const metadata: Metadata = {
   title: ar.appName,
   description: ar.appDescription,
+  openGraph: {
+    title: ar.appName,
+    description: ar.appDescription,
+    images: [{ url: "/og.png", width: 1200, height: 630, alt: ar.appName }],
+    locale: "ar_EG",
+    type: "website",
+  },
+  twitter: { card: "summary_large_image", title: ar.appName, description: ar.appDescription, images: ["/og.png"] },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

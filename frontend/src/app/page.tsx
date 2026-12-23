@@ -16,6 +16,12 @@ import { api, errorMessage } from "@/lib/api";
 import { ar } from "@/lib/strings";
 import { useSession } from "@/lib/useSession";
 import type { ListingListResponse } from "@/lib/types";
+import dynamic from "next/dynamic";
+
+const CondensationHero = dynamic(
+  () => import("@/effects/condensation/CondensationBackground").then((m) => m.CondensationBackground),
+  { ssr: false },
+);
 
 const STEPS = [
   { title: ar.how1Title, text: ar.homeHow1 },
@@ -233,8 +239,11 @@ export default function HomePage() {
   return (
     <div className="landing">
       {/* Hero: what it is, who it is for, two actions, and the hidden contact visual */}
-      <section className="hero surface-dark" aria-labelledby="hero-title">
-        <div className="hero-inner">
+      <section className="hero surface-dark" aria-labelledby="hero-title" style={{ position: "relative", overflow: "hidden" }}>
+        <div aria-hidden="true" style={{ position: "absolute", inset: 0, zIndex: 0, pointerEvents: "none", opacity: 0.5 }}>
+          <CondensationHero opacity={0.35} dropAmount={0.5} speed={0.6} />
+        </div>
+        <div className="hero-inner" style={{ position: "relative", zIndex: 1 }}>
           <div>
             <p className="hero-eyebrow">{ar.heroPill}</p>
             <h1 id="hero-title">{ar.homeTitle}</h1>

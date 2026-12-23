@@ -1,6 +1,6 @@
 // All UI text lives here so English can be added later.
 export const ar = {
-  appName: "سوق الصيدليات",
+  appName: "عُهدة",
   appDescription: "سوق متخصص لبيع الصيدليات في مصر مع إعلانات موثقة وحماية بيانات التواصل.",
   backHome: "الصفحة الرئيسية",
   home: "الرئيسية",
