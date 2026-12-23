@@ -61,14 +61,14 @@ export function createCondensationRenderer(
     if (!spriteContext) throw new Error("Condensation bubble sprite unavailable");
     const center = size / 2;
     const lit = spriteRadius / (4.4 * dpr);
-    spriteContext.fillStyle = `rgba(79,83,48,${0.09 + lit * 0.11})`;
+    spriteContext.fillStyle = `rgba(238,231,215,${0.16 + lit * 0.18})`;
     spriteContext.beginPath();
     spriteContext.arc(center, center, spriteRadius, 0, Math.PI * 2);
     spriteContext.fill();
-    spriteContext.strokeStyle = `rgba(79,83,48,${0.18 + lit * 0.18})`;
+    spriteContext.strokeStyle = `rgba(79,83,48,${0.35 + lit * 0.2})`;
     spriteContext.lineWidth = 0.9 * dpr;
     spriteContext.stroke();
-    spriteContext.fillStyle = `rgba(238,231,215,${0.16 + lit * 0.15})`;
+    spriteContext.fillStyle = `rgba(238,231,215,${0.4 + lit * 0.3})`;
     spriteContext.beginPath();
     spriteContext.arc(
       center - spriteRadius * 0.32,
@@ -171,7 +171,7 @@ export function createCondensationRenderer(
       const progress = (now - splash.born) / 760;
       if (progress < 0 || progress > 1) return;
       const radius = splash.r0 + progress * 16 * dpr;
-      context.strokeStyle = `rgba(79,83,48,${(1 - progress) * 0.26})`;
+      context.strokeStyle = `rgba(238,231,215,${(1 - progress) * 0.35})`;
       context.lineWidth = 1.1 * dpr;
       context.beginPath();
       context.ellipse(splash.x, splash.y, radius, radius * 0.34, 0, 0, Math.PI * 2);

@@ -19,7 +19,7 @@ import type { ListingListResponse } from "@/lib/types";
 import dynamic from "next/dynamic";
 
 const CondensationHero = dynamic(
-  () => import("@/effects/condensation/CondensationBackground").then((m) => m.CondensationBackground),
+  () => import("@/effects/condensation/CondensationBackground"),
   { ssr: false },
 );
 
@@ -240,8 +240,8 @@ export default function HomePage() {
     <div className="landing">
       {/* Hero: what it is, who it is for, two actions, and the hidden contact visual */}
       <section className="hero surface-dark" aria-labelledby="hero-title" style={{ position: "relative", overflow: "hidden" }}>
-        <div aria-hidden="true" style={{ position: "absolute", inset: 0, zIndex: 0, pointerEvents: "none", opacity: 0.5 }}>
-          <CondensationHero opacity={0.35} dropAmount={0.5} speed={0.6} />
+        <div aria-hidden="true" style={{ position: "absolute", inset: 0, zIndex: 0, pointerEvents: "none" }}>
+          <CondensationHero opacity={0.55} dropAmount={0.7} speed={0.7} />
         </div>
         <div className="hero-inner" style={{ position: "relative", zIndex: 1 }}>
           <div>

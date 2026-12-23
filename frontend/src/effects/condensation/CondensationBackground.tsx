@@ -11,3 +11,5 @@ export function CondensationBackground({ className = "", ...props }: Condensatio
   }, []);
   return <div ref={hostRef} className={`threeui-background condensation${className ? ` ${className}` : ""}`} style={{ opacity: optionsRef.current.opacity }}><canvas ref={canvasRef} /></div>;
 }
+
+export default CondensationBackground;
