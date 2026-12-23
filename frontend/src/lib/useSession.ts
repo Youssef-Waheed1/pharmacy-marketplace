@@ -22,24 +22,63 @@ interface SessionOptions {
   redirectOnSuccess?: boolean;
 }
 
+interface SessionData {
+  user: UserPublic | null;
+  verifications: VerificationPublic[];
+}
+
 // Shared between all useSession() calls in the tab, so a new page does not go back to
-// "loading" (and flash a spinner) while the user is already known.
-let sessionCache: { user: UserPublic | null; verifications: VerificationPublic[] } | null = null;
+// "loading" (and flash a spinner) while the user is already known. The token is stored
+// with the data: if another account logs in on this tab, the old data is ignored.
+let sessionCache: ({ token: string } & SessionData) | null = null;
+type LiveData = { user: UserPublic; verifications: VerificationPublic[] };
+let inFlight: { token: string; promise: Promise<LiveData> } | null = null;
+
+function readCache(): SessionData | null {
+  if (!sessionCache) return null;
+  if (sessionCache.token !== (getToken() ?? "")) {
+    sessionCache = null;
+    return null;
+  }
+  return { user: sessionCache.user, verifications: sessionCache.verifications };
+}
+
+function writeCache(token: string, data: SessionData): void {
+  sessionCache = { token, ...data };
+}
+
+// Share one /auth/me + /verifications/me pair between every hook on the page.
+function fetchSession(token: string): Promise<LiveData> {
+  if (!inFlight || inFlight.token !== token) {
+    const request: Promise<LiveData> = Promise.all([
+      api<UserPublic>("/auth/me"),
+      api<VerificationPublic[]>("/verifications/me"),
+    ]).then(([user, verifications]) => ({ user, verifications }));
+    const entry = { token, promise: request };
+    inFlight = entry;
+    const clear = () => {
+      if (inFlight === entry) inFlight = null;
+    };
+    request.then(clear, clear);
+  }
+  return inFlight.promise;
+}
 
 export function useSession(options: SessionOptions = {}): Session {
   const { requireAuth = false, adminOnly = false, redirectOnSuccess = true } = options;
   const router = useRouter();
   const pathname = usePathname();
-  const [loading, setLoading] = useState(sessionCache === null);
-  const [user, setUser] = useState<UserPublic | null>(sessionCache?.user ?? null);
+  const [initial] = useState(readCache);
+  const [loading, setLoading] = useState(initial === null);
+  const [user, setUser] = useState<UserPublic | null>(initial?.user ?? null);
   const [verifications, setVerifications] = useState<VerificationPublic[]>(
-    sessionCache?.verifications ?? [],
+    initial?.verifications ?? [],
   );
 
   const load = useCallback(async () => {
     const token = getToken();
     if (!token) {
-      sessionCache = null;
+      writeCache("", { user: null, verifications: [] });
       setUser(null);
       setVerifications([]);
       setLoading(false);
@@ -49,21 +88,20 @@ export function useSession(options: SessionOptions = {}): Session {
       return;
     }
     try {
-      const [me, myVerifications] = await Promise.all([
-        api<UserPublic>("/auth/me"),
-        api<VerificationPublic[]>("/verifications/me"),
-      ]);
-      sessionCache = { user: me, verifications: myVerifications };
-      setUser(me);
-      setVerifications(myVerifications);
+      const data = await fetchSession(token);
+      writeCache(token, data);
+      setUser(data.user);
+      setVerifications(data.verifications);
       setLoading(false);
-      if (adminOnly && me.role !== "admin" && redirectOnSuccess) {
+      if (adminOnly && data.user.role !== "admin" && redirectOnSuccess) {
         router.replace("/");
       }
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
-        clearToken();
-        sessionCache = null;
+        if (getToken() === token) {
+          clearToken();
+          writeCache("", { user: null, verifications: [] });
+        }
         setUser(null);
         setVerifications([]);
         setLoading(false);
@@ -76,13 +114,15 @@ export function useSession(options: SessionOptions = {}): Session {
     }
   }, [adminOnly, pathname, redirectOnSuccess, requireAuth, router]);
 
+  // Shows cached data at once, then refetches in the background on every route change,
+  // so a revoked verification or an expired token is picked up on the next navigation.
   useEffect(() => {
     void load();
   }, [load]);
 
   const logout = useCallback(() => {
     clearToken();
-    sessionCache = null;
+    writeCache("", { user: null, verifications: [] });
     setUser(null);
     setVerifications([]);
     router.push("/");

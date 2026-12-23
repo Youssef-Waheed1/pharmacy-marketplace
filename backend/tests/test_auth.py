@@ -127,6 +127,33 @@ def test_me_requires_valid_token(client: TestClient) -> None:
     assert no_token.json()["error"]["code"] == "UNAUTHORIZED"
 
 
+def test_expired_token_is_rejected(client: TestClient) -> None:
+    from datetime import datetime, timedelta, timezone
+
+    import jwt
+
+    from app.core.config import get_settings
+    from app.core.security import ALGORITHM
+
+    user = register(client)
+    now = datetime.now(timezone.utc)
+    expired = jwt.encode(
+        {
+            "sub": str(user["id"]),
+            "iat": now - timedelta(hours=2),
+            "exp": now - timedelta(minutes=1),
+        },
+        get_settings().jwt_secret,
+        algorithm=ALGORITHM,
+    )
+
+    assert client.get("/auth/me", headers=auth(expired)).status_code == 401
+    assert client.get("/verifications/me", headers=auth(expired)).status_code == 401
+    admin_users = client.get("/admin/users", headers=auth(expired))
+    assert admin_users.status_code == 401
+    assert admin_users.json()["error"]["code"] == "UNAUTHORIZED"
+
+
 def test_admin_only_route_rejects_user_and_allows_admin(client: TestClient) -> None:
     test_app = create_app()
     test_app.include_router(_admin_ping_router())

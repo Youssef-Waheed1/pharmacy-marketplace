@@ -7,8 +7,10 @@ from app.models.verification import Verification
 from tests.helpers import (
     FAKE_PDF,
     auth,
+    listing_payload,
     register_and_login,
     register_admin,
+    register_verified,
     upload_verification,
     verify_user,
 )
@@ -201,6 +203,24 @@ def test_revoke_and_restore_verification(client: TestClient) -> None:
     assert restore.json()["status"] == "verified"
     assert "verification.revoked" in _audit_actions()
     assert "verification.restored" in _audit_actions()
+
+
+def test_revoked_seller_cannot_create_listing_with_same_token(client: TestClient) -> None:
+    _, admin_token = register_admin(client)
+    _, token = register_verified(client, admin_token)
+    verified = client.get(
+        "/admin/verifications?status=verified", headers=auth(admin_token)
+    ).json()[0]
+
+    client.post(
+        f"/admin/verifications/{verified['id']}/revoke", headers=auth(admin_token)
+    )
+    response = client.post("/listings", headers=auth(token), json=listing_payload())
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "SELLER_NOT_VERIFIED"
+    mine = client.get("/verifications/me", headers=auth(token)).json()
+    assert mine[0]["status"] == "revoked"
 
 
 def test_revoke_requires_verified_status(client: TestClient) -> None:

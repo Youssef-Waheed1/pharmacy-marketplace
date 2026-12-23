@@ -433,6 +433,7 @@ img {
 }
 
 .nav-link {
+  position: relative;
   color: var(--on-olive-muted);
   text-decoration: none;
   padding: 8px 12px;
@@ -441,6 +442,30 @@ img {
   font-weight: 500;
   white-space: nowrap;
   transition: background 0.15s ease, color 0.15s ease;
+}
+
+/* Underline grows from the inline-start edge on hover and keyboard focus. */
+.nav-link::after {
+  content: "";
+  position: absolute;
+  bottom: 3px;
+  inset-inline: 12px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--cyan);
+  transform-origin: 0% 50%;
+  transform: scaleX(0);
+  transition: transform 0.2s ease;
+  pointer-events: none;
+}
+
+html[dir="rtl"] .nav-link::after {
+  transform-origin: 100% 50%;
+}
+
+.nav-link:not(.active):hover::after,
+.nav-link:not(.active):focus-visible::after {
+  transform: scaleX(1);
 }
 
 .nav-link:hover {
@@ -1527,6 +1552,8 @@ tr:last-child td {
 }
 
 .toast {
+  position: relative;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -1542,6 +1569,36 @@ tr:last-child td {
   animation: toastIn 0.2s ease both;
 }
 
+/* Time bar: drains over the 4 s toast lifetime and pauses on hover. */
+.toast-progress {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--cyan);
+  transform-origin: 0% 50%;
+  transform: scaleX(1);
+  animation: toastProgress 4s linear forwards;
+  pointer-events: none;
+}
+
+html[dir="rtl"] .toast-progress {
+  transform-origin: 100% 50%;
+}
+
+.toast:hover .toast-progress {
+  animation-play-state: paused;
+}
+
+@keyframes toastProgress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
 .toast svg {
   width: 18px;
   height: 18px;
@@ -1551,6 +1608,7 @@ tr:last-child td {
 
 /* ---------- Admin tabs ---------- */
 .admin-tabs {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: var(--s1);
@@ -1580,6 +1638,24 @@ tr:last-child td {
   background: var(--surface);
   border-color: var(--border);
   box-shadow: inset 0 3px 0 var(--olive);
+}
+
+/* Sliding indicator: placed by AdminNav below the active tab. Without JavaScript
+   there is no indicator and the active tab keeps its inset top line. */
+.admin-tab-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--olive);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.24s ease, opacity 0.15s ease;
+}
+
+.admin-tabs.has-indicator .admin-tab.active {
+  box-shadow: none;
 }
 
 .filter-bar {
@@ -2083,6 +2159,43 @@ html[dir="rtl"] .how-line-fill {
   color: var(--olive);
 }
 
+/* With JavaScript, the checklist items fade in one by one when the panel is seen.
+   Without JavaScript the "js" class is absent, so every item stays visible. */
+.verify-panel.js .verify-col li {
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.verify-panel.js.is-in .verify-col li {
+  opacity: 1;
+  transform: none;
+}
+
+.verify-panel.js .verify-col:first-child li:nth-child(2) {
+  transition-delay: 70ms;
+}
+
+.verify-panel.js .verify-col:first-child li:nth-child(3) {
+  transition-delay: 140ms;
+}
+
+.verify-panel.js .verify-col:first-child li:nth-child(4) {
+  transition-delay: 210ms;
+}
+
+.verify-panel.js .verify-col + .verify-col li:nth-child(1) {
+  transition-delay: 280ms;
+}
+
+.verify-panel.js .verify-col + .verify-col li:nth-child(2) {
+  transition-delay: 350ms;
+}
+
+.verify-panel.js .verify-col + .verify-col li:nth-child(3) {
+  transition-delay: 420ms;
+}
+
 .faq {
   border-top: 1px solid var(--border);
 }
@@ -2508,6 +2621,46 @@ html[dir="rtl"] .how-line-fill {
   --d: 0.18s;
 }
 
+/* Row highlight: each unlocked contact value gets a short tint sweep after the
+   badge check. Painted behind the row text and removed from layout by position. */
+.contact-rows > div:nth-child(n + 4) {
+  position: relative;
+  z-index: 0;
+}
+
+.contact-rows > div:nth-child(n + 4)::before {
+  content: "";
+  position: absolute;
+  inset: -4px -8px;
+  z-index: -1;
+  border-radius: 8px;
+  background: var(--success-bg);
+  transform-origin: 0% 50%;
+  transform: scaleX(0);
+  opacity: 0;
+  animation: rowSweep 0.55s ease-out both;
+  animation-delay: calc(3.2s + var(--d, 0s));
+}
+
+html[dir="rtl"] .contact-rows > div:nth-child(n + 4)::before {
+  transform-origin: 100% 50%;
+}
+
+@keyframes rowSweep {
+  0% {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  35% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1);
+  }
+}
+
 .hc-steps li:nth-child(1) {
   --hc-at: 0.6s;
 }
@@ -2588,6 +2741,11 @@ html[data-hero-seq="done"] .contact-card .hc-check-ok .badge-check path {
 html[data-hero-seq="done"] .contact-card .hc-step-label {
   animation: none;
   opacity: 1;
+}
+
+html[data-hero-seq="done"] .contact-card .contact-rows > div:nth-child(n + 4)::before {
+  animation: none;
+  opacity: 0;
 }
 
 html[data-hero-seq="done"] .contact-card .hc-check-ok {

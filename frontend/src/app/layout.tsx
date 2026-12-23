@@ -21,7 +21,9 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="ar" dir="rtl" className={arabic.variable}>
+    // suppressHydrationWarning: the head script below (and browser extensions) add
+    // attributes to <html> before React hydrates; that is expected, not a bug.
+    <html lang="ar" dir="rtl" className={arabic.variable} suppressHydrationWarning>
       <head>
         {/* The landing hero sequence plays once per tab: later visits show its final state. */}
         <script

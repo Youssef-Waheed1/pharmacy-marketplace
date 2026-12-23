@@ -166,6 +166,31 @@ export default function HomePage() {
     );
   }
 
+  // "What verified means": items appear one by one the first time the panel is seen.
+  // The hidden state lives under the "js" class, so without JavaScript all items show.
+  const verifyRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const panel = verifyRef.current;
+    if (!panel) return;
+    panel.classList.add("js");
+    if (typeof IntersectionObserver === "undefined") {
+      panel.classList.add("is-in");
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          panel.classList.add("is-in");
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.25 },
+    );
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, []);
+
   // "How it works": the top line fills with scroll progress and steps light in order.
   const howRef = useRef<HTMLDivElement>(null);
   const howListRef = useRef<HTMLOListElement>(null);
@@ -353,7 +378,7 @@ export default function HomePage() {
           </div>
           <p>{ar.verifySubtitle}</p>
         </div>
-        <div className="verify-panel">
+        <div className="verify-panel" ref={verifyRef}>
           <div className="verify-col">
             <h3>
               <ShieldCheck />
