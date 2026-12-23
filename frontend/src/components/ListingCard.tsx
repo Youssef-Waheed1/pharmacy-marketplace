@@ -1,15 +1,51 @@
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { MapPinIcon, RulerIcon } from "@/components/Icons";
+import { CheckIcon, MapPinIcon, RulerIcon } from "@/components/Icons";
 import { StatusBadge } from "@/components/PageState";
 import { ar } from "@/lib/strings";
 import type { ListingPublic } from "@/lib/types";
 
-export default function ListingCard({ listing }: { listing: ListingPublic }) {
+export default function ListingCard({
+  listing,
+  animateBadge = false,
+}: {
+  listing: ListingPublic;
+  animateBadge?: boolean;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  const [badgeIn, setBadgeIn] = useState(false);
+
+  // Landing only: draw the check on the verified badge the first time the card
+  // scrolls into view. Everywhere else the badge is static.
+  useEffect(() => {
+    if (!animateBadge) return;
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setBadgeIn(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.3 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [animateBadge]);
+
   return (
-    <article className="listing-card">
+    <article className="listing-card" ref={ref}>
       <div className="listing-head">
         <h3 className="listing-title">{listing.area}</h3>
-        <StatusBadge label={ar.verifiedBadge} tone="verified" />
+        {animateBadge ? (
+          <span className={`badge badge-verified listing-badge${badgeIn ? " is-in" : ""}`}>
+            <CheckIcon className="badge-check" />
+            {ar.verifiedBadge}
+          </span>
+        ) : (
+          <StatusBadge label={ar.verifiedBadge} tone="verified" />
+        )}
       </div>
       <div className="listing-price">
         <span className="ltr">{listing.price.toLocaleString("en-US")}</span> جنيه

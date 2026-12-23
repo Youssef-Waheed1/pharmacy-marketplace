@@ -986,6 +986,26 @@ legend {
   height: 14px;
 }
 
+/* Check inside a verified badge: path length is about 21 units. */
+.badge-check {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+
+.badge-check path {
+  stroke-dasharray: 24;
+}
+
+.listing-badge::before {
+  display: none;
+}
+
+/* Landing only: the check draws the first time the card enters the viewport. */
+.listing-badge.is-in .badge-check path {
+  animation: checkDraw 0.45s ease-out both;
+}
+
 .badge-verified {
   background: var(--olive);
   color: var(--bone);
@@ -1832,11 +1852,116 @@ tr:last-child td {
   padding: var(--s4);
 }
 
-.contact-steps > strong {
-  display: block;
-  color: var(--olive);
+.hc-steps-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
   margin-bottom: var(--s2);
+}
+
+.hc-steps-head strong {
+  color: var(--olive);
   font-size: 0.95rem;
+}
+
+.hc-replay {
+  min-height: 32px;
+  padding: 3px 10px;
+  font-size: var(--fs-xs);
+  border: 1px solid var(--border);
+}
+
+.hc-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+.hc-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.95rem;
+}
+
+.hc-check {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.hc-check > svg {
+  grid-area: 1 / 1;
+  width: 15px;
+  height: 15px;
+}
+
+.hc-check-ok {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--success-bg);
+  color: var(--success);
+  opacity: 0;
+  animation: hcFade 0.2s ease forwards;
+  animation-delay: var(--hc-at);
+}
+
+.hc-check-ok svg {
+  width: 15px;
+  height: 15px;
+}
+
+.hc-check-ok .badge-check path {
+  animation: checkDraw 0.35s ease-out both;
+  animation-delay: calc(var(--hc-at) + 0.05s);
+}
+
+.hc-step-label {
+  opacity: 0.55;
+  animation: hcLabel 0.3s ease forwards;
+  animation-delay: var(--hc-at);
+}
+
+.how-wrap {
+  position: relative;
+  --how-p: 1;
+}
+
+/* Progress line on the top edge: fills with scroll, right to left in RTL. */
+.how-line {
+  position: absolute;
+  top: -1px;
+  inset-inline: 0;
+  height: 3px;
+  border-radius: 3px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.how-line-fill {
+  display: block;
+  height: 100%;
+  background: var(--olive);
+  transform-origin: 0% 50%;
+  transform: scaleX(var(--how-p, 1));
+  transition: transform 0.18s linear;
+}
+
+html[dir="rtl"] .how-line-fill {
+  transform-origin: 100% 50%;
 }
 
 .how-list {
@@ -1847,6 +1972,21 @@ tr:last-child td {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0;
   border-top: 1px solid var(--border);
+}
+
+.how-item {
+  transition: opacity 0.25s ease;
+}
+
+.how-list[data-lit] .how-item {
+  opacity: 0.45;
+}
+
+.how-list[data-lit="1"] .how-item:nth-child(-n + 1),
+.how-list[data-lit="2"] .how-item:nth-child(-n + 2),
+.how-list[data-lit="3"] .how-item:nth-child(-n + 3),
+.how-list[data-lit="4"] .how-item:nth-child(-n + 4) {
+  opacity: 1;
 }
 
 .how-item {
@@ -1865,6 +2005,18 @@ tr:last-child td {
   font-weight: 700;
   font-size: var(--fs-sm);
   margin-bottom: var(--s3);
+  transition: transform 0.25s ease;
+}
+
+.how-list[data-lit] .how-num {
+  transform: scale(0.9);
+}
+
+.how-list[data-lit="1"] .how-item:nth-child(-n + 1) .how-num,
+.how-list[data-lit="2"] .how-item:nth-child(-n + 2) .how-num,
+.how-list[data-lit="3"] .how-item:nth-child(-n + 3) .how-num,
+.how-list[data-lit="4"] .how-item:nth-child(-n + 4) .how-num {
+  transform: none;
 }
 
 .how-item h3 {
@@ -1963,11 +2115,37 @@ tr:last-child td {
   line-height: 1;
 }
 
-.faq details[open] summary::after {
+.faq details[open] summary::after,
+.faq details.is-open summary::after {
   content: "−";
 }
 
-.faq details p {
+/* Grid-row transition: 0fr <-> 1fr gives a smooth open and close. */
+.faq-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.28s ease;
+}
+
+.faq-body-inner {
+  overflow: hidden;
+}
+
+/* Without JavaScript the native <details open> shows the answer. */
+.faq-item[open] > .faq-body {
+  grid-template-rows: 1fr;
+}
+
+/* With JavaScript the open state is controlled by .is-open only. */
+.faq.js .faq-item[open] > .faq-body {
+  grid-template-rows: 0fr;
+}
+
+.faq.js .faq-item.is-open > .faq-body {
+  grid-template-rows: 1fr;
+}
+
+.faq-body p {
   margin: 0 0 var(--s4);
   color: var(--muted);
   max-width: 78ch;
@@ -1999,6 +2177,38 @@ tr:last-child td {
 
 .cta-band .row {
   gap: var(--s3);
+}
+
+/* ---------- Landing: hover and press feedback ---------- */
+.landing .btn {
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease,
+    transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.landing .btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+.landing .btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.965);
+  box-shadow: none;
+  transition-duration: 0.08s;
+}
+
+.landing .listing-card {
+  transition: transform 0.18s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.landing .listing-card:hover,
+.landing .listing-card:focus-within {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-sm);
+}
+
+.landing .listing-card:active {
+  transform: translateY(-1px) scale(0.99);
+  transition-duration: 0.08s;
 }
 
 /* ---------- Auth ---------- */
@@ -2234,8 +2444,10 @@ tr:last-child td {
   }
 }
 
-/* ---------- Landing hero sequence: hidden -> approved -> revealed ---------- */
-/* Plays once in about 1.4s. Last state stays visible. */
+/* ---------- Landing hero card timeline ----------
+   locked -> buyer verified -> agreement accepted -> seller approved -> revealed.
+   Times: step 1 at 0.6s, step 2 at 1.4s, steps 3+4 at 2.2s, reveal at 3.0s.
+   Plays once on load; the replay button remounts the card to restart it. */
 .seq-badge-wrap {
   display: inline-grid;
 }
@@ -2247,13 +2459,22 @@ tr:last-child td {
 
 .seq-badge-wait {
   animation: seqHide 0.25s ease forwards;
-  animation-delay: 0.5s;
+  animation-delay: 3s;
 }
 
 .seq-badge-ok {
   opacity: 0;
   animation: seqShow 0.3s ease forwards;
-  animation-delay: 0.55s;
+  animation-delay: 3.05s;
+}
+
+.seq-badge-ok::before {
+  display: none;
+}
+
+.seq-badge-ok .badge-check path {
+  animation: checkDraw 0.4s ease-out both;
+  animation-delay: 3.15s;
 }
 
 .contact-value {
@@ -2270,56 +2491,40 @@ tr:last-child td {
 
 .seq-masked {
   animation: seqHide 0.25s ease forwards;
-  animation-delay: 0.9s;
+  animation-delay: calc(3s + var(--d, 0s));
 }
 
 .seq-value {
   opacity: 0;
   animation: seqShow 0.3s ease forwards;
-  animation-delay: 1s;
+  animation-delay: calc(3.15s + var(--d, 0s));
 }
 
-.seq-conditions li:nth-child(2) {
-  --seq-d: 0.2s;
+.contact-rows > div:nth-child(5) {
+  --d: 0.09s;
 }
 
-.seq-conditions li:nth-child(3) {
-  --seq-d: 0.38s;
+.contact-rows > div:nth-child(6) {
+  --d: 0.18s;
 }
 
-.seq-conditions li:nth-child(4) {
-  --seq-d: 0.56s;
+.hc-steps li:nth-child(1) {
+  --hc-at: 0.6s;
 }
 
-.seq-conditions .seq-cond .check-icon {
-  position: relative;
-  background: var(--surface-2);
-  color: var(--muted);
-  animation: seqOkBg 0.2s ease forwards;
-  animation-delay: var(--seq-d, 0s);
+.hc-steps li:nth-child(2) {
+  --hc-at: 1.4s;
 }
 
-.seq-conditions .seq-cond .check-icon svg {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-}
-
-.seq-conditions .seq-cond .check-icon svg:first-child {
-  animation: seqHide 0.2s ease forwards;
-  animation-delay: var(--seq-d, 0s);
-}
-
-.seq-conditions .seq-cond .check-icon svg:last-child {
-  opacity: 0;
-  animation: seqShow 0.2s ease forwards;
-  animation-delay: var(--seq-d, 0s);
+.hc-steps li:nth-child(3),
+.hc-steps li:nth-child(4) {
+  --hc-at: 2.2s;
 }
 
 @keyframes seqHide {
   to {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(-4px);
   }
 }
 
@@ -2334,12 +2539,33 @@ tr:last-child td {
   }
 }
 
-@keyframes seqOkBg {
+@keyframes hcFade {
+  from {
+    opacity: 0;
+  }
   to {
-    background: var(--success-bg);
-    color: var(--success);
+    opacity: 1;
   }
 }
+
+@keyframes hcLabel {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes checkDraw {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
 /* Later visits in the same tab: show the final "revealed" state without replaying. */
 html[data-hero-seq="done"] .contact-card .seq-badge-wait,
 html[data-hero-seq="done"] .contact-card .seq-masked {
@@ -2353,18 +2579,18 @@ html[data-hero-seq="done"] .contact-card .seq-value {
   opacity: 1;
 }
 
-html[data-hero-seq="done"] .contact-card .seq-cond .check-icon {
+html[data-hero-seq="done"] .contact-card .seq-badge-ok .badge-check path,
+html[data-hero-seq="done"] .contact-card .hc-check-ok .badge-check path {
   animation: none;
-  background: var(--success-bg);
-  color: var(--success);
+  stroke-dashoffset: 0;
 }
 
-html[data-hero-seq="done"] .contact-card .seq-cond .check-icon svg:first-child {
+html[data-hero-seq="done"] .contact-card .hc-step-label {
   animation: none;
-  opacity: 0;
+  opacity: 1;
 }
 
-html[data-hero-seq="done"] .contact-card .seq-cond .check-icon svg:last-child {
+html[data-hero-seq="done"] .contact-card .hc-check-ok {
   animation: none;
   opacity: 1;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertIcon,
@@ -41,6 +41,79 @@ const FAQ = [
   { q: ar.faq6q, a: ar.faq6a },
 ];
 
+const HERO_STEPS = [
+  "المشتري موثق كصيدلي",
+  "المشتري قبل اتفاقية العمولة",
+  "البائع وافق على طلب الاهتمام",
+  "توجد صفقة نشطة",
+];
+
+const HERO_SEQ_MS = 4300;
+
+// FAQ: native <details> works without JavaScript; with JavaScript the same
+// elements get a smooth open/close through a CSS grid-row transition.
+function FaqList() {
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    root.classList.add("js");
+    const timers = new Map<HTMLDetailsElement, number>();
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const onClick = (event: Event) => {
+      const target = event.target as HTMLElement | null;
+      const summary = target?.closest("summary");
+      if (!summary || !root.contains(summary)) return;
+      const details = summary.parentElement;
+      if (!details || details.tagName !== "DETAILS") return;
+      const item = details as HTMLDetailsElement;
+      event.preventDefault();
+      const pending = timers.get(item);
+      if (pending) {
+        window.clearTimeout(pending);
+        timers.delete(item);
+      }
+      if (item.classList.contains("is-open")) {
+        item.classList.remove("is-open");
+        const close = () => {
+          item.open = false;
+          timers.delete(item);
+        };
+        if (reduce) close();
+        else timers.set(item, window.setTimeout(close, 300));
+      } else {
+        item.open = true;
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => item.classList.add("is-open"));
+        });
+      }
+    };
+
+    root.addEventListener("click", onClick);
+    return () => {
+      root.removeEventListener("click", onClick);
+      timers.forEach((timer) => window.clearTimeout(timer));
+    };
+  }, []);
+
+  return (
+    <div className="faq" ref={rootRef} style={{ maxWidth: 900 }}>
+      {FAQ.map((item) => (
+        <details className="faq-item" key={item.q}>
+          <summary>{item.q}</summary>
+          <div className="faq-body">
+            <div className="faq-body-inner">
+              <p>{item.a}</p>
+            </div>
+          </div>
+        </details>
+      ))}
+    </div>
+  );
+}
+
 export default function HomePage() {
   const [featured, setFeatured] = useState<ListingListResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -63,8 +136,11 @@ export default function HomePage() {
     void load();
   }, [load]);
 
-  // The hero sequence plays once per tab. After it finishes, mark it as done so
-  // coming back to this page from another route does not replay it.
+  const [heroRun, setHeroRun] = useState(0);
+  const heroTimer = useRef<number | null>(null);
+
+  // The hero card sequence plays once per tab. After it finishes, mark it as done
+  // so coming back to this page from another route does not replay it.
   useEffect(() => {
     const root = document.documentElement;
     if (root.getAttribute("data-hero-seq") === "done") return;
@@ -73,11 +149,59 @@ export default function HomePage() {
     } catch {
       // Storage can be unavailable; the sequence still plays on this visit.
     }
-    window.setTimeout(() => root.setAttribute("data-hero-seq", "done"), 1500);
+    heroTimer.current = window.setTimeout(
+      () => root.setAttribute("data-hero-seq", "done"),
+      HERO_SEQ_MS,
+    );
+  }, []);
+
+  function replayHero() {
+    const root = document.documentElement;
+    if (heroTimer.current) window.clearTimeout(heroTimer.current);
+    root.removeAttribute("data-hero-seq");
+    setHeroRun((value) => value + 1);
+    heroTimer.current = window.setTimeout(
+      () => root.setAttribute("data-hero-seq", "done"),
+      HERO_SEQ_MS,
+    );
+  }
+
+  // "How it works": the top line fills with scroll progress and steps light in order.
+  const howRef = useRef<HTMLDivElement>(null);
+  const howListRef = useRef<HTMLOListElement>(null);
+
+  useEffect(() => {
+    const list = howListRef.current;
+    const wrap = howRef.current;
+    if (!list || !wrap) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const rect = wrap.getBoundingClientRect();
+      const vh = window.innerHeight || 1;
+      const progress = Math.min(
+        1,
+        Math.max(0, (vh * 0.85 - rect.top) / (rect.height + vh * 0.3)),
+      );
+      wrap.style.setProperty("--how-p", progress.toFixed(3));
+      const lit = [0.06, 0.3, 0.55, 0.8].filter((at) => progress >= at).length;
+      list.setAttribute("data-lit", String(lit));
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
   }, []);
 
   return (
-    <>
+    <div className="landing">
       {/* Hero: what it is, who it is for, two actions, and the hidden contact visual */}
       <section className="hero surface-dark" aria-labelledby="hero-title">
         <div className="hero-inner">
@@ -109,7 +233,7 @@ export default function HomePage() {
             </ul>
           </div>
 
-          <aside className="contact-card" aria-label={ar.heroVisualTitle}>
+          <aside className="contact-card" key={heroRun} aria-label={ar.heroVisualTitle}>
             <div className="contact-card-head">
               <div>
                 <strong>{ar.heroVisualTitle}</strong>
@@ -117,7 +241,10 @@ export default function HomePage() {
               </div>
               <span className="seq-badge-wrap">
                 <span className="badge badge-warn seq-badge-wait">{ar.heroVisualWaiting}</span>
-                <span className="badge badge-verified seq-badge-ok">{ar.mockVerified}</span>
+                <span className="badge badge-verified seq-badge-ok">
+                  <CheckIcon className="badge-check" />
+                  {ar.mockVerified}
+                </span>
               </span>
             </div>
             <dl className="contact-rows">
@@ -167,35 +294,24 @@ export default function HomePage() {
               </div>
             </dl>
             <div className="contact-steps">
-              <strong>{ar.heroVisualConditionsTitle}</strong>
-              <ul className="checklist seq-conditions">
-                <li className="check-item check-ok">
-                  <span className="check-icon" aria-hidden="true">
-                    <CheckIcon />
-                  </span>
-                  <span>المشتري موثق كصيدلي</span>
-                </li>
-                <li className="check-item check-missing seq-cond">
-                  <span className="check-icon" aria-hidden="true">
-                    <AlertIcon />
-                    <CheckIcon />
-                  </span>
-                  <span>البائع وافق على طلب الاهتمام</span>
-                </li>
-                <li className="check-item check-missing seq-cond">
-                  <span className="check-icon" aria-hidden="true">
-                    <AlertIcon />
-                    <CheckIcon />
-                  </span>
-                  <span>المشتري قبل اتفاقية العمولة</span>
-                </li>
-                <li className="check-item check-missing seq-cond">
-                  <span className="check-icon" aria-hidden="true">
-                    <AlertIcon />
-                    <CheckIcon />
-                  </span>
-                  <span>توجد صفقة نشطة</span>
-                </li>
+              <div className="hc-steps-head">
+                <strong>{ar.heroVisualConditionsTitle}</strong>
+                <button type="button" className="btn btn-ghost btn-sm hc-replay" onClick={replayHero}>
+                  إعادة العرض
+                </button>
+              </div>
+              <ul className="hc-steps">
+                {HERO_STEPS.map((label) => (
+                  <li className="hc-step" key={label}>
+                    <span className="hc-check" aria-hidden="true">
+                      <AlertIcon />
+                      <span className="hc-check-ok">
+                        <CheckIcon className="badge-check" />
+                      </span>
+                    </span>
+                    <span className="hc-step-label">{label}</span>
+                  </li>
+                ))}
               </ul>
             </div>
           </aside>
@@ -211,17 +327,22 @@ export default function HomePage() {
           </div>
           <p>{ar.howSubtitle}</p>
         </div>
-        <ol className="how-list">
-          {STEPS.map((step, index) => (
-            <li className="how-item" key={step.title}>
-              <span className="how-num" aria-hidden="true">
-                {index + 1}
-              </span>
-              <h3>{step.title}</h3>
-              <p>{step.text}</p>
-            </li>
-          ))}
-        </ol>
+        <div className="how-wrap" ref={howRef}>
+          <span className="how-line" aria-hidden="true">
+            <span className="how-line-fill" />
+          </span>
+          <ol className="how-list" ref={howListRef}>
+            {STEPS.map((step, index) => (
+              <li className="how-item" key={step.title}>
+                <span className="how-num" aria-hidden="true">
+                  {index + 1}
+                </span>
+                <h3>{step.title}</h3>
+                <p>{step.text}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
       </section>
 
       {/* What verified means and does not mean */}
@@ -340,7 +461,7 @@ export default function HomePage() {
         {!loading && !error && featured && featured.items.length > 0 && (
           <div className="grid">
             {featured.items.map((listing) => (
-              <ListingCard key={listing.id} listing={listing} />
+              <ListingCard key={listing.id} listing={listing} animateBadge />
             ))}
           </div>
         )}
@@ -353,14 +474,7 @@ export default function HomePage() {
             <h2 id="faq-title">{ar.faqTitle}</h2>
           </div>
         </div>
-        <div className="faq" style={{ maxWidth: 900 }}>
-          {FAQ.map((item) => (
-            <details key={item.q}>
-              <summary>{item.q}</summary>
-              <p>{item.a}</p>
-            </details>
-          ))}
-        </div>
+        <FaqList />
       </section>
 
       {/* Final action */}
@@ -380,6 +494,6 @@ export default function HomePage() {
           </div>
         </div>
       </section>
-    </>
+    </div>
   );
 }
