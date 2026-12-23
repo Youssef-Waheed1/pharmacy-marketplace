@@ -3023,3 +3023,12 @@ html[data-hero-seq="done"] .contact-card .hc-check-ok {
   background: var(--olive);
   color: var(--bone);
 }
+
+.audit-table {
+  min-width: 560px;
+}
+@media (max-width: 600px) {
+  .audit-table {
+    min-width: 520px;
+  }
+}

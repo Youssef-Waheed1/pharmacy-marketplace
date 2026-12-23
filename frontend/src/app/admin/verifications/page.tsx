@@ -185,7 +185,7 @@ export default function AdminVerificationsPage() {
                   </td>
                   <td className="td-nowrap">{formatDate(item.created_at)}</td>
                   <td className="small">
-                    {item.content_type ?? "—"}
+                    <span className="ltr" dir="ltr">{item.content_type ?? "—"}</span>
                     <div className="muted">
                       {item.size_bytes ? formatBytes(item.size_bytes) : "—"}
                     </div>

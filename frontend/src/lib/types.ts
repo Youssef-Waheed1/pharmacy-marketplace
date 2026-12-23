@@ -239,6 +239,7 @@ export interface AdminDealListResponse {
 export interface AuditLogPublic {
   id: number;
   actor_id: number | null;
+  actor_name: string | null;
   action: string;
   entity_type: string | null;
   entity_id: number | null;

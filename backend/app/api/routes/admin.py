@@ -399,6 +399,7 @@ def admin_list_audit_logs(
     from sqlalchemy import func
 
     from app.models.audit import AuditLog
+    from app.models.user import User
 
     conditions = []
     if action:
@@ -410,17 +411,22 @@ def admin_list_audit_logs(
     ).scalar_one()
     rows = (
         db.execute(
-            select(AuditLog)
+            select(AuditLog, User)
+            .outerjoin(User, AuditLog.actor_id == User.id)
             .where(*conditions)
             .order_by(AuditLog.id.desc())
             .offset((page - 1) * size)
             .limit(size)
         )
-        .scalars()
         .all()
     )
+    items = []
+    for log, actor in rows:
+        public = AuditLogPublic.model_validate(log)
+        public.actor_name = actor.display_name if actor is not None else None
+        items.append(public)
     return AuditLogListResponse(
-        items=[AuditLogPublic.model_validate(row) for row in rows],
+        items=items,
         total=int(total),
         page=page,
         size=size,

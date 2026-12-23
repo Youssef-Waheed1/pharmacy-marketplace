@@ -102,7 +102,7 @@ export default function AdminDealsPage() {
                 <tr key={deal.id}>
                   <td>{deal.id}</td>
                   <td>
-                    #{deal.listing_id} — {deal.listing_area}
+                    <span className="ltr" dir="ltr">#{deal.listing_id}</span> — {deal.listing_area}
                   </td>
                   <td className="ltr">{deal.seller_email}</td>
                   <td className="ltr">{deal.buyer_email}</td>
