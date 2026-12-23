@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import AppError
 from app.core.security import create_access_token, hash_password, verify_password
 from app.models.user import User
-from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse
+from app.schemas.auth import LoginRequest, ProfileUpdateRequest, RegisterRequest, TokenResponse
 
 
 def register_user(db: Session, payload: RegisterRequest) -> User:
@@ -21,6 +21,7 @@ def register_user(db: Session, payload: RegisterRequest) -> User:
         city=payload.city,
         experience_years=payload.experience_years,
         phone=payload.phone,
+        account_type=payload.account_type,
     )
     db.add(user)
     db.commit()
@@ -38,3 +39,14 @@ def login_user(db: Session, payload: LoginRequest) -> TokenResponse:
 
     token, expires_in = create_access_token(user.id)
     return TokenResponse(access_token=token, expires_in=expires_in)
+
+
+def update_account_type(
+    db: Session, user: User, account_type: str
+) -> User:
+    if account_type not in ("buyer", "seller", "both"):
+        raise AppError("INVALID_ACCOUNT_TYPE", "Invalid account type", 422)
+    user.account_type = account_type
+    db.commit()
+    db.refresh(user)
+    return user

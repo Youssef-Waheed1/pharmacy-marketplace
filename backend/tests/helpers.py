@@ -21,6 +21,7 @@ def register(
     city: str = "Cairo",
     experience_years: int = 3,
     phone: str | None = None,
+    account_type: str = "both",
 ) -> dict:
     payload = {
         "email": email or unique_email(),
@@ -28,9 +29,12 @@ def register(
         "display_name": display_name,
         "city": city,
         "experience_years": experience_years,
+        "account_type": account_type,
     }
     if phone is not None:
         payload["phone"] = phone
+    if account_type is None:
+        del payload["account_type"]
     response = client.post("/auth/register", json=payload)
     assert response.status_code == 201, response.text
     return response.json()

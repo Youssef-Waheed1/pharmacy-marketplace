@@ -1,5 +1,6 @@
 import re
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -19,6 +20,7 @@ class RegisterRequest(BaseModel):
     city: str = Field(min_length=1, max_length=100)
     experience_years: int = Field(default=0, ge=0, le=70)
     phone: str | None = Field(default=None, max_length=30)
+    account_type: Literal["buyer", "seller", "both"]
 
     @field_validator("email")
     @classmethod
@@ -59,8 +61,15 @@ class UserPublic(BaseModel):
     experience_years: int
     phone: str | None
     role: str
+    account_type: str | None
     is_blocked: bool
     created_at: datetime
+
+
+class ProfileUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    account_type: Literal["buyer", "seller", "both"]
 
 
 class TokenResponse(BaseModel):

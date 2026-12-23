@@ -24,6 +24,7 @@ def test_register_creates_user_without_exposing_password(client: TestClient) -> 
             "display_name": "Mona Pharmacist",
             "city": "Giza",
             "experience_years": 5,
+            "account_type": "buyer",
         },
     )
 
@@ -48,6 +49,7 @@ def test_register_normalizes_email_and_rejects_duplicate(client: TestClient) -> 
             "display_name": "Second",
             "city": "Cairo",
             "experience_years": 1,
+            "account_type": "buyer",
         },
     )
 
@@ -183,3 +185,47 @@ def _admin_ping_router():
         return {"admin_id": admin.id}
 
     return router
+
+
+def test_register_requires_valid_account_type(client: TestClient) -> None:
+    base = {
+        "email": unique_email(),
+        "password": PASSWORD,
+        "display_name": "Test",
+        "city": "Cairo",
+        "experience_years": 1,
+    }
+    missing = client.post("/auth/register", json=base)
+    assert missing.status_code == 422
+
+    invalid = client.post(
+        "/auth/register", json={**base, "account_type": "admin"}
+    )
+    assert invalid.status_code == 422
+
+    valid = client.post("/auth/register", json={**base, "account_type": "both"})
+    assert valid.status_code == 201
+    assert valid.json()["account_type"] == "both"
+
+
+def test_me_returns_account_type_and_patch_updates_it(client: TestClient) -> None:
+    user, token = register_and_login(client, account_type="buyer")
+    assert user["account_type"] == "buyer"
+    me = client.get("/auth/me", headers=auth(token))
+    assert me.status_code == 200
+    assert me.json()["account_type"] == "buyer"
+
+    patch = client.patch(
+        "/auth/me", headers=auth(token), json={"account_type": "seller"}
+    )
+    assert patch.status_code == 200
+    assert patch.json()["account_type"] == "seller"
+
+    bad = client.patch("/auth/me", headers=auth(token), json={"account_type": "x"})
+    assert bad.status_code == 422
+
+    extra = client.patch("/auth/me", headers=auth(token), json={"foo": "bar"})
+    assert extra.status_code == 422
+
+    unauth = client.patch("/auth/me", json={"account_type": "both"})
+    assert unauth.status_code == 401
