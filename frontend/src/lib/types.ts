@@ -7,6 +7,8 @@ export interface ApiErrorBody {
   };
 }
 
+export type AccountType = "buyer" | "seller" | "both";
+
 export interface UserPublic {
   id: number;
   email: string;
@@ -15,6 +17,7 @@ export interface UserPublic {
   experience_years: number;
   phone: string | null;
   role: "user" | "admin";
+  account_type: AccountType | null;
   is_blocked: boolean;
   created_at: string;
 }

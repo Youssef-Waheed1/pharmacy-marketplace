@@ -1,8 +1,15 @@
+"use client";
+
 import Link from "next/link";
 import { LogoMark } from "@/components/Icons";
+import { useSession } from "@/lib/useSession";
 import { ar } from "@/lib/strings";
 
 export default function Footer() {
+  const { user, buyerVerified, sellerVerified, mode } = useSession();
+  const buyerMode = mode === "buyer";
+  const sellerMode = mode === "seller";
+
   return (
     <footer className="site-footer">
       <div className="footer-inner">
@@ -25,15 +32,31 @@ export default function Footer() {
               <li>
                 <Link href="/listings">{ar.listings}</Link>
               </li>
-              <li>
-                <Link href="/verification">{ar.verification}</Link>
-              </li>
-              <li>
-                <Link href="/profile">{ar.profile}</Link>
-              </li>
-              <li>
-                <Link href="/register">{ar.register}</Link>
-              </li>
+              {user && buyerMode && buyerVerified && (
+                <li>
+                  <Link href="/inquiries">{ar.myInquiries}</Link>
+                </li>
+              )}
+              {user && sellerMode && sellerVerified && (
+                <li>
+                  <Link href="/seller/listings">{ar.myListings}</Link>
+                </li>
+              )}
+              {user && (
+                <>
+                  <li>
+                    <Link href="/verification">{ar.verification}</Link>
+                  </li>
+                  <li>
+                    <Link href="/profile">{ar.profile}</Link>
+                  </li>
+                </>
+              )}
+              {!user && (
+                <li>
+                  <Link href="/register">{ar.register}</Link>
+                </li>
+              )}
             </ul>
           </div>
 

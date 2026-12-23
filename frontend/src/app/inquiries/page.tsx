@@ -9,6 +9,7 @@ import { inquiryStatusLabels } from "@/lib/labels";
 import { ar } from "@/lib/strings";
 import type { InquiryBuyerView, InquiryStatus } from "@/lib/types";
 import { useSession } from "@/lib/useSession";
+import ModeNotice from "@/components/ModeNotice";
 
 function statusTone(status: InquiryStatus) {
   if (status === "approved") return "verified" as const;
@@ -29,7 +30,23 @@ function nextLine(inquiry: InquiryBuyerView): string {
 
 export default function MyInquiriesPage() {
   const session = useSession({ requireAuth: true });
-  const { loading: sessionLoading, user, buyerVerified } = session;
+  const { loading: sessionLoading, user, buyerVerified, accountType, mode, setMode } = session;
+  const [sellerListings, setSellerListings] = useState(0);
+
+  useEffect(() => {
+    if (accountType !== "both") return;
+    let active = true;
+    api<{ length?: number }[]>("/listings/mine")
+      .then((items) => {
+        if (active) setSellerListings(items.length);
+      })
+      .catch(() => {
+        if (active) setSellerListings(0);
+      });
+    return () => {
+      active = false;
+    };
+  }, [accountType]);
   const [items, setItems] = useState<InquiryBuyerView[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -67,6 +84,20 @@ export default function MyInquiriesPage() {
 
   return (
     <div className="page stack">
+      <ModeNotice required="buyer" />
+      {accountType === "both" && sellerListings > 0 && (
+        <div className="panel-note panel-note-warn" role="status">
+          لديك إعلانات في وضع البائع تحتاج متابعة.
+          <button
+            type="button"
+            className="btn btn-sm btn-primary"
+            style={{ marginInlineStart: "var(--s3)" }}
+            onClick={() => setMode("seller")}
+          >
+            التبديل إلى وضع البائع
+          </button>
+        </div>
+      )}
       <PageHeader
         title={ar.myInquiriesTitle}
         subtitle={ar.inquiriesLead}

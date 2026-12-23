@@ -32,6 +32,7 @@ import type {
   ViewingPublic,
 } from "@/lib/types";
 import { useSession } from "@/lib/useSession";
+import ModeNotice from "@/components/ModeNotice";
 
 interface InquiryRow {
   inquiry: SellerInquiryView;
@@ -179,6 +180,7 @@ export default function SellerInquiriesPage() {
 
   return (
     <div className="page stack">
+      <ModeNotice required="seller" />
       <PageHeader title={ar.sellerInquiriesTitle} subtitle={ar.sellerInquiriesSubtitle} />
 
       {listings.length === 0 ? (

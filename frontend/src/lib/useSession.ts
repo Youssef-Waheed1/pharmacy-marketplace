@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { api, ApiError, clearToken, getToken } from "@/lib/api";
-import type { UserPublic, VerificationPublic } from "@/lib/types";
+import type { AccountType, UserPublic, VerificationPublic } from "@/lib/types";
 
 export interface Session {
   loading: boolean;
@@ -12,6 +12,10 @@ export interface Session {
   buyerVerified: boolean;
   sellerVerified: boolean;
   isAdmin: boolean;
+  accountType: AccountType | null;
+  mode: "buyer" | "seller";
+  setMode: (mode: "buyer" | "seller") => void;
+  setAccountType: (type: AccountType) => Promise<void>;
   refresh: () => Promise<void>;
   logout: () => void;
 }
@@ -74,6 +78,15 @@ export function useSession(options: SessionOptions = {}): Session {
   const [verifications, setVerifications] = useState<VerificationPublic[]>(
     initial?.verifications ?? [],
   );
+  const [mode, setModeState] = useState<"buyer" | "seller">(() => {
+    try {
+      const stored = window.localStorage.getItem("pm_mode");
+      if (stored === "buyer" || stored === "seller") return stored;
+    } catch {
+      // ignore
+    }
+    return "buyer";
+  });
 
   const load = useCallback(async () => {
     const token = getToken();
@@ -129,6 +142,52 @@ export function useSession(options: SessionOptions = {}): Session {
     router.refresh();
   }, [router]);
 
+  const setMode = useCallback((next: "buyer" | "seller") => {
+    setModeState(next);
+    try {
+      window.localStorage.setItem("pm_mode", next);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const setAccountType = useCallback(
+    async (type: AccountType) => {
+      await api<UserPublic>("/auth/me", { method: "PATCH", body: { account_type: type } });
+      const token = getToken();
+      if (token) {
+        const data = await fetchSession(token).catch(() => ({ user: null, verifications: [] }));
+        if (data.user) {
+          writeCache(token, data);
+          setUser(data.user);
+          setVerifications(data.verifications);
+        }
+      } else {
+        setUser((prev) => (prev ? { ...prev, account_type: type } : prev));
+      }
+      if (type === "buyer") setMode("buyer");
+      if (type === "seller") setMode("seller");
+    },
+    [setMode],
+  );
+
+  // Keep mode consistent with account type: single-type accounts are locked to their type.
+  useEffect(() => {
+    if (!user) return;
+    if (user.account_type === "buyer" && mode !== "buyer") setMode("buyer");
+    if (user.account_type === "seller" && mode !== "seller") setMode("seller");
+    if (user.account_type === "both") {
+      try {
+        const stored = window.localStorage.getItem("pm_mode");
+        if (stored === "buyer" || stored === "seller") {
+          if (stored !== mode) setModeState(stored);
+        }
+      } catch {
+        // ignore
+      }
+    }
+  }, [user, mode, setMode]);
+
   const buyerVerified = verifications.some(
     (item) => item.kind === "buyer" && item.status === "verified",
   );
@@ -143,6 +202,10 @@ export function useSession(options: SessionOptions = {}): Session {
     buyerVerified,
     sellerVerified,
     isAdmin: user?.role === "admin",
+    accountType: user?.account_type ?? null,
+    mode,
+    setMode,
+    setAccountType,
     refresh: load,
     logout,
   };

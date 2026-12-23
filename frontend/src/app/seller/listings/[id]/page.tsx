@@ -31,6 +31,7 @@ import type {
   PhotoPublic,
 } from "@/lib/types";
 import { useSession } from "@/lib/useSession";
+import ModeNotice from "@/components/ModeNotice";
 
 const EDITABLE: ListingStatus[] = ["draft", "rejected", "verified"];
 const SUBMITTABLE: ListingStatus[] = ["draft", "rejected"];
@@ -300,6 +301,7 @@ export default function SellerListingManagePage() {
 
   return (
     <div className="page stack">
+      <ModeNotice required="seller" />
       <PageHeader
         title={ar.manageListing}
         subtitle={listing.area}

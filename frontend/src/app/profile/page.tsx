@@ -9,7 +9,7 @@ import { useSession } from "@/lib/useSession";
 
 export default function ProfilePage() {
   const session = useSession({ requireAuth: true });
-  const { loading, user, verifications } = session;
+  const { loading, user, verifications, accountType, setAccountType } = session;
 
   if (loading) {
     return (
@@ -60,6 +60,16 @@ export default function ProfilePage() {
             <dd className="ltr">{user.phone ?? "—"}</dd>
             <dt>{ar.role}</dt>
             <dd>{user.role === "admin" ? ar.adminRole : ar.userRole}</dd>
+            <dt>نوع الحساب</dt>
+            <dd>
+              {accountType === "buyer"
+                ? "مشتري"
+                : accountType === "seller"
+                  ? "بائع"
+                  : accountType === "both"
+                    ? "مشتري وبائع"
+                    : "غير محدد"}
+            </dd>
             <dt>{ar.memberSince}</dt>
             <dd>{formatDate(user.created_at)}</dd>
           </dl>
@@ -97,6 +107,25 @@ export default function ProfilePage() {
           )}
         </section>
       </div>
+
+      <section className="card stack-sm">
+        <h2>نوع الحساب</h2>
+        <p className="muted small" style={{ margin: 0 }}>
+          اختر كيف تستخدم الموقع. يمكنك التبديل بين وضع المشتري والبائع في أي وقت.
+        </p>
+        <div className="row">
+          {(["buyer", "seller", "both"] as const).map((type) => (
+            <button
+              key={type}
+              type="button"
+              className={`btn${accountType === type ? " btn-primary" : ""}`}
+              onClick={() => void setAccountType(type)}
+            >
+              {type === "buyer" ? "مشتري" : type === "seller" ? "بائع" : "كلاهما"}
+            </button>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

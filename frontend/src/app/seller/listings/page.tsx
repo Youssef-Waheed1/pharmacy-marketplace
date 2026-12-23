@@ -9,6 +9,7 @@ import { listingStatusLabels, suspendedReasonLabels } from "@/lib/labels";
 import { ar } from "@/lib/strings";
 import type { ListingManage, ListingStatus } from "@/lib/types";
 import { useSession } from "@/lib/useSession";
+import ModeNotice from "@/components/ModeNotice";
 
 function statusTone(status: ListingStatus) {
   if (status === "verified") return "verified" as const;
@@ -38,7 +39,23 @@ function nextHint(status: ListingStatus): string {
 
 export default function SellerListingsPage() {
   const session = useSession({ requireAuth: true });
-  const { loading: sessionLoading, user, sellerVerified } = session;
+  const { loading: sessionLoading, user, sellerVerified, accountType, mode, setMode } = session;
+  const [buyerInquiries, setBuyerInquiries] = useState(0);
+
+  useEffect(() => {
+    if (accountType !== "both") return;
+    let active = true;
+    api<unknown[]>("/inquiries/mine")
+      .then((items) => {
+        if (active) setBuyerInquiries(items.filter((x: any) => x.status === "pending" || x.status === "approved").length);
+      })
+      .catch(() => {
+        if (active) setBuyerInquiries(0);
+      });
+    return () => {
+      active = false;
+    };
+  }, [accountType]);
   const [items, setItems] = useState<ListingManage[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -76,6 +93,20 @@ export default function SellerListingsPage() {
 
   return (
     <div className="page stack">
+      <ModeNotice required="seller" />
+      {accountType === "both" && buyerInquiries > 0 && (
+        <div className="panel-note panel-note-warn" role="status">
+          لديك طلبات اهتمام كمشتري تحتاج متابعة.
+          <button
+            type="button"
+            className="btn btn-sm btn-primary"
+            style={{ marginInlineStart: "var(--s3)" }}
+            onClick={() => setMode("buyer")}
+          >
+            التبديل إلى وضع المشتري
+          </button>
+        </div>
+      )}
       <PageHeader
         title={ar.myListingsTitle}
         subtitle={ar.sellerListingsLead}

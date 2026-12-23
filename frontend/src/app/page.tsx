@@ -14,6 +14,7 @@ import ListingCard from "@/components/ListingCard";
 import { EmptyState, ErrorState, SkeletonCards } from "@/components/PageState";
 import { api, errorMessage } from "@/lib/api";
 import { ar } from "@/lib/strings";
+import { useSession } from "@/lib/useSession";
 import type { ListingListResponse } from "@/lib/types";
 
 const STEPS = [
@@ -115,6 +116,10 @@ function FaqList() {
 }
 
 export default function HomePage() {
+  const session = useSession();
+  const { user, buyerVerified, sellerVerified, mode } = session;
+  const buyerMode = !user || mode === "buyer";
+  const sellerMode = !!user && mode === "seller";
   const [featured, setFeatured] = useState<ListingListResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -235,12 +240,16 @@ export default function HomePage() {
             <h1 id="hero-title">{ar.homeTitle}</h1>
             <p className="hero-lead">{ar.heroLead}</p>
             <div className="hero-actions">
-              <Link className="btn btn-cyan" href="/listings">
-                {ar.homeBrowse}
-              </Link>
-              <Link className="btn btn-on-dark" href="/register">
-                {ar.heroListCta}
-              </Link>
+              {(buyerMode || !user) && (
+                <Link className="btn btn-cyan" href="/listings">
+                  {ar.homeBrowse}
+                </Link>
+              )}
+              {(sellerMode || !user) && (
+                <Link className="btn btn-on-dark" href={user ? "/seller/listings/new" : "/register"}>
+                  {ar.heroListCta}
+                </Link>
+              )}
             </div>
             <ul className="hero-facts">
               <li>
@@ -510,12 +519,16 @@ export default function HomePage() {
             <p>{ar.ctaSubtitle}</p>
           </div>
           <div className="row">
-            <Link className="btn btn-cyan" href="/register">
-              {ar.ctaSeller}
-            </Link>
-            <Link className="btn btn-on-dark" href="/listings">
-              {ar.ctaBrowse}
-            </Link>
+            {(sellerMode || !user) && (
+              <Link className="btn btn-cyan" href={user ? "/seller/listings/new" : "/register"}>
+                {ar.ctaSeller}
+              </Link>
+            )}
+            {(buyerMode || !user) && (
+              <Link className="btn btn-on-dark" href="/listings">
+                {ar.ctaBrowse}
+              </Link>
+            )}
           </div>
         </div>
       </section>

@@ -33,6 +33,7 @@ import type {
   ViewingPublic,
 } from "@/lib/types";
 import { useSession } from "@/lib/useSession";
+import ModeNotice from "@/components/ModeNotice";
 
 const ACTIVE_DEAL_STATES: DealState[] = ["interest", "viewing", "negotiation", "agreed", "license_transfer"];
 const DEAL_ORDER: DealState[] = ["interest", "viewing", "negotiation", "agreed", "license_transfer", "closed"];
@@ -355,6 +356,7 @@ export default function InquiryDetailPage() {
 
   return (
     <div className="page stack">
+      <ModeNotice required="buyer" />
       <PageHeader
         title={ar.inquiryDetailsTitle}
         back={

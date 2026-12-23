@@ -157,7 +157,19 @@ function VerificationCard({
 
 export default function VerificationPage() {
   const session = useSession({ requireAuth: true });
-  const { loading, user, verifications, refresh } = session;
+  const { loading, user, verifications, refresh, accountType } = session;
+
+  const allowedKinds =
+    accountType === "buyer"
+      ? (["buyer"] as const)
+      : accountType === "seller"
+        ? (["seller"] as const)
+        : (["buyer", "seller"] as const);
+
+  const KINDS = allowedKinds.map((kind) => ({
+    kind,
+    title: kind === "buyer" ? ar.buyerProofTitle : ar.sellerProofTitle,
+  }));
 
   if (loading) {
     return (

@@ -10,6 +10,7 @@ import { api, errorMessage } from "@/lib/api";
 import { ar } from "@/lib/strings";
 import type { ListingManage, ListingPayload } from "@/lib/types";
 import { useSession } from "@/lib/useSession";
+import ModeNotice from "@/components/ModeNotice";
 
 type FormState = {
   area: string;
@@ -155,6 +156,7 @@ export default function NewListingPage() {
 
   return (
     <div className="page stack">
+      <ModeNotice required="seller" />
       <PageHeader
         title={ar.newListing}
         subtitle={ar.newListingLead}
