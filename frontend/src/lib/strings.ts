@@ -257,7 +257,7 @@ export const ar = {
   documentUploaded: "تم رفع المستند وهو تحت المراجعة.",
   photoUploaded: "تم رفع الصورة وتمت إزالة بياناتها الوصفية.",
   photoSizeNote: "يفضل ألا تظهر في الصورة لافتة فيها رقم هاتف أو عنوان دقيق.",
-  fileTooBig: "حجم الملف أكبر من 5 ميجابايت.",
+  fileTooBig: "حجم الملف أكبر من 4 ميجابايت.",
   downloadDocument: "فتح المستند",
 
   sellerInquiriesTitle: "طلبات الاهتمام",

@@ -22,6 +22,12 @@ class Settings(BaseSettings):
     )
     jwt_secret: str = "dev-only-secret-change-in-production-0123456789abcdef"
     storage_dir: str = "storage/private"
+    # Supabase Storage (private bucket). When set, files go to Supabase instead of local disk.
+    supabase_url: str = ""
+    supabase_service_key: str = ""
+    supabase_bucket: str = "pharmacy-files"
+    # Comma-separated allowed CORS origins for the frontend (production domain).
+    cors_origins: str = ""
 
 
 @lru_cache

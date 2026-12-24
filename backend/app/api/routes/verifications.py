@@ -19,7 +19,7 @@ router = APIRouter(prefix="/verifications", tags=["verifications"])
 async def _read_upload(file: UploadFile) -> bytes:
     data = await file.read(MAX_FILE_BYTES + 1)
     if len(data) > MAX_FILE_BYTES:
-        raise AppError("FILE_TOO_LARGE", "File is larger than 5 MB", 413)
+        raise AppError("FILE_TOO_LARGE", "File is larger than 4 MB", 413)
     return data
 
 

@@ -2,7 +2,7 @@
 
 from app.core.errors import AppError
 
-MAX_FILE_BYTES = 5 * 1024 * 1024
+MAX_FILE_BYTES = 4 * 1024 * 1024
 
 PDF = "application/pdf"
 JPEG = "image/jpeg"
@@ -35,7 +35,7 @@ def validate_file(
     if not data:
         raise AppError("INVALID_FILE", "File is empty", 400)
     if len(data) > max_bytes:
-        raise AppError("FILE_TOO_LARGE", "File is larger than 5 MB", 413)
+        raise AppError("FILE_TOO_LARGE", "File is larger than 4 MB", 413)
     content_type = detect_content_type(data)
     if content_type is None or content_type not in allowed_types:
         raise AppError("INVALID_FILE_TYPE", "File type is not allowed", 400)

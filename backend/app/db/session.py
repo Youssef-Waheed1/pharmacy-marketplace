@@ -2,6 +2,7 @@ from collections.abc import Generator
 
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import NullPool
 
 from app.core.config import get_settings
 
@@ -13,9 +14,13 @@ def get_engine() -> Engine:
     """Create the engine on first use so the app can start while the DB is down."""
     global _engine
     if _engine is None:
+        settings = get_settings()
+        connect_args: dict = {"prepare_threshold": 0}
         _engine = create_engine(
-            get_settings().database_url,
+            settings.database_url,
             pool_pre_ping=True,
+            poolclass=NullPool,
+            connect_args=connect_args,
         )
     return _engine
 

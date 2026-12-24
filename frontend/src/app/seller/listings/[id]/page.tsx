@@ -228,7 +228,7 @@ export default function SellerListingManagePage() {
       setActionError("اختر ملف المستند أولًا.");
       return;
     }
-    if (docFile.size > 5 * 1024 * 1024) {
+    if (docFile.size > 4 * 1024 * 1024) {
       setActionError(ar.fileTooBig);
       return;
     }
@@ -248,7 +248,7 @@ export default function SellerListingManagePage() {
       setActionError("اختر صورة أولًا.");
       return;
     }
-    if (photoFile.size > 5 * 1024 * 1024) {
+    if (photoFile.size > 4 * 1024 * 1024) {
       setActionError(ar.fileTooBig);
       return;
     }

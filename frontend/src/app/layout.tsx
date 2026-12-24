@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { IBM_Plex_Sans_Arabic } from "next/font/google";
+import DemoBanner from "@/components/DemoBanner";
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
 import ToastHost from "@/components/Toast";
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         />
       </head>
       <body>
+        <DemoBanner />
         <Header />
         <main>{children}</main>
         <Footer />
