@@ -13,3 +13,8 @@ frontend/.next/
 out/
 *.tsbuildinfo
 backend/storage/
+
+# Agent / tooling (not part of project)
+.freebuff/
+frontend/scratchpad/
+frontend/AGENTS.md
