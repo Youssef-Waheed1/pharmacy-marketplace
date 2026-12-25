@@ -104,7 +104,7 @@ export default function Header() {
     }
   }
 
-  const showPrompt = !!user && accountType === null;
+  const showPrompt = !!user && !isAdmin && accountType === null;
 
   return (
     <>
